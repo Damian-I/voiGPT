@@ -76,7 +76,14 @@ export function startWeb(client, manager, port) {
         .filter(r => r.id !== g.id && !r.managed && me && r.position < me.roles.highest.position)
         .sort((a, b) => b.position - a.position)
         .map(r => ({ id: r.id, name: r.name }));
-      out.push({ id: g.id, name: g.name, channels, roles });
+      const emojis = [...g.emojis.cache.values()]
+        .filter(e => e.name && e.available !== false)
+        .map(e => ({ id: e.id, name: e.name, animated: !!e.animated }));
+      const mentionRoles = [...g.roles.cache.values()]
+        .filter(r => r.id !== g.id)
+        .sort((a, b) => b.position - a.position)
+        .map(r => ({ id: r.id, name: r.name, color: r.color ? r.hexColor : '', mentionable: r.mentionable }));
+      out.push({ id: g.id, name: g.name, channels, roles, emojis, mentionRoles });
     }
     res.json(out);
   });
@@ -90,6 +97,19 @@ export function startWeb(client, manager, port) {
     try {
       await ch.send({ content: text, allowedMentions: allowMentions ? undefined : { parse: [] } });
       res.json({ ok: true });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+
+  app.get('/api/members', async (req, res) => {
+    const g = client.guilds.cache.get(String(req.query.guildId || ''));
+    if (!g) return res.status(404).json({ error: 'Server not found' });
+    const q = String(req.query.q || '').trim();
+    try {
+      const found = q ? await g.members.search({ query: q, limit: 25 }) : g.members.cache;
+      res.json([...found.values()].slice(0, 25).map(m => ({
+        id: m.id, name: m.displayName, user: m.user.username,
+        avatar: m.displayAvatarURL({ size: 32, extension: 'png' }),
+      })));
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
 

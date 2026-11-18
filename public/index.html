@@ -23,6 +23,40 @@ button.add,button.rm{background:transparent;color:var(--fg);border:1px solid var
 .pill{font-size:12px;padding:2px 8px;border-radius:99px;border:1px solid var(--bd)}
 .live{background:#9146ff;color:#fff;border-color:#9146ff}
 .err{color:#d33;font-size:13px;margin-top:8px}.ok{color:#2a9d4a;font-size:13px;margin-top:8px}
+.tools{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px}
+button.tb{margin:0;padding:4px 9px;background:transparent;color:var(--fg);border:1px solid var(--bd);font-size:13px;min-width:30px}
+.pvhead{font-weight:600;font-size:14px;margin-bottom:4px}
+.ed{min-height:110px;max-height:360px;overflow:auto;padding:10px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);outline:none;white-space:pre-wrap;word-break:break-word}
+.ed:focus{border-color:var(--ac)}
+.ed:empty:before{content:attr(data-ph);color:var(--mut)}
+.ed blockquote{border-left:4px solid #4e5058;margin:2px 0;padding-left:10px}
+.ed pre,.ed code{background:rgba(127,127,127,.18);border-radius:4px;font:13px ui-monospace,Consolas,monospace}
+.ed pre{border:1px solid var(--bd);padding:6px 8px;margin:4px 0;white-space:pre-wrap}
+.ed code{padding:1px 4px}
+.ed h1{font-size:1.5em;margin:4px 0}.ed h2{font-size:1.25em;margin:4px 0}.ed h3{font-size:1.1em;margin:4px 0}
+.ed ul{margin:4px 0;padding-left:22px}
+.ed a{color:#00a8fc}
+.ed .spoiler{background:#4e5058;color:#dcddde;border-radius:3px;padding:0 3px}
+.cnt{font-size:12px;color:var(--mut);text-align:right;margin-top:2px}
+details summary{cursor:pointer;color:var(--mut);font-size:13px;margin-top:8px}
+.mention{background:rgba(88,101,242,.22);color:var(--ac);border-radius:3px;padding:0 3px;font-weight:500}
+.tabs{display:flex;gap:4px;margin-bottom:6px}
+button.tb.on{background:var(--ac);color:#fff;border-color:var(--ac)}
+.alist{display:flex;flex-direction:column;max-height:190px;overflow:auto;margin-top:6px}
+.alist button{margin:0;text-align:left;background:transparent;color:var(--fg);border:1px solid transparent;padding:5px 8px;display:flex;gap:8px;align-items:center}
+.alist button:hover{border-color:var(--ac)}
+.alist button.dim{opacity:.6}
+.alist img{width:20px;height:20px;border-radius:50%}
+.alist small{color:var(--mut);margin-left:auto}
+.alist p{margin:4px 0;font-size:13px}
+.pop{border:1px solid var(--bd);border-radius:8px;background:var(--card);padding:8px;margin-bottom:8px}
+.pop[hidden]{display:none}
+.egrid{display:grid;grid-template-columns:repeat(auto-fill,34px);gap:2px;max-height:170px;overflow:auto;margin-top:6px}
+.egrid button{margin:0;padding:2px;width:34px;height:34px;background:transparent;border:1px solid transparent}
+.egrid button:hover{border-color:var(--ac)}
+.egrid img{width:26px;height:26px;object-fit:contain}
+.egrid p{grid-column:1/-1;margin:4px 0;font-size:13px}
+.ed img.emoji{height:1.4em;width:1.4em;object-fit:contain;vertical-align:-0.3em}
 </style></head><body><main>
 <h1>Bot Control Panel</h1>
 <div class="grid">
@@ -30,8 +64,16 @@ button.add,button.rm{background:transparent;color:var(--fg);border:1px solid var
 <div id="send" class="card"><h2>Send a message</h2><p>Post as the bot to any channel it can write in.</p>
 <label>Server</label><select id="g"></select>
 <label>Channel</label><select id="c"></select>
-<label>Message</label><textarea id="m" maxlength="2000"></textarea>
-<label class="chk"><input type="checkbox" id="mn"> Allow @mentions / @everyone to ping</label>
+<label>Message</label>
+<div class="tools" id="tools"><button type="button" class="tb" data-c="bold" title="Bold (Ctrl+B)"><b>B</b></button><button type="button" class="tb" data-c="italic" title="Italic (Ctrl+I)"><i>I</i></button><button type="button" class="tb" data-c="underline" title="Underline (Ctrl+U)"><u>U</u></button><button type="button" class="tb" data-c="strike" title="Strikethrough"><s>S</s></button><button type="button" class="tb" data-c="spoiler" title="Spoiler">Spoiler</button><button type="button" class="tb" data-c="code" title="Inline code">Code</button><button type="button" class="tb" data-c="codeblock" title="Code block">Block</button><button type="button" class="tb" data-c="quote" title="Quote">Quote</button><button type="button" class="tb" data-c="list" title="Bullet list">List</button><button type="button" class="tb" data-c="heading" title="Heading">H</button><button type="button" class="tb" data-c="link" title="Link">Link</button><button type="button" class="tb" data-c="emoji" title="Server emojis">😀</button><button type="button" class="tb" data-c="mention" id="atBtn" title="Tick &quot;Allow mentions&quot; first" disabled>@</button></div>
+<div class="pop" id="epop" hidden><input id="esearch" placeholder="Search this server's emojis"><div class="egrid" id="egrid"></div></div>
+<div class="pop" id="apop" hidden><div class="tabs"><button type="button" class="tb on" data-t="roles">Roles</button><button type="button" class="tb" data-t="people">People</button></div><input id="asearch" placeholder="Search…"><div class="alist" id="alist"></div></div>
+<div class="pvhead" id="pvName">Bot</div>
+<div class="ed" id="ed" contenteditable="true" spellcheck="true" data-ph="Type your message… (Ctrl+Enter to send)"></div>
+<div class="cnt"><span id="cnt">0</span>/2000</div>
+<div id="mnWarn" class="err" hidden>Mentions in this message won't ping until you tick "Allow mentions".</div>
+<details><summary>Markdown source</summary><textarea id="m"></textarea></details>
+<label class="chk"><input type="checkbox" id="mn"> Allow mentions to ping (enables the @ button)</label>
 <button id="sendBtn">Send</button><div id="sendMsg"></div></div>
 <div id="mods"></div>
 </div></main>
@@ -79,6 +121,7 @@ function field(f, v, attr = 'data-k') {
 
 function render(state) {
   const b = state.bot;
+  $('#pvName').textContent = (b.tag || 'Bot').split('#')[0];
   $('#bot').innerHTML = `<div class="row"><h2>${b.ready ? esc(b.tag) : 'Connecting…'}</h2><span class="pill">${b.ready ? `${b.guilds} server(s) · ${b.ping}ms` : 'offline'}</span></div>`;
   mods = state.modules;
   if (editing) return;
@@ -121,21 +164,37 @@ document.addEventListener('click', async e => {
   editing = false; load();
 });
 
+const store = {
+  get: k => { try { return localStorage.getItem(k); } catch { return null; } },
+  set: (k, v) => { try { localStorage.setItem(k, v); } catch {} },
+};
+let guildSig = '';
 function fillChannels() {
   const g = guilds.find(x => x.id === $('#g').value);
-  $('#c').innerHTML = g ? chanGroups(g, null, false) : '';
+  const want = $('#c').value || store.get('sendChannel');
+  $('#c').innerHTML = g ? chanGroups(g, want, false) : '';
+  if ($('#g').value) store.set('sendGuild', $('#g').value);
+  if ($('#c').value) store.set('sendChannel', $('#c').value);
+  renderEmojis();
+  onGuildChange();
 }
 async function loadGuilds() {
   try {
-    guilds = await (await fetch('/api/guilds')).json();
-    const prev = $('#g').value;
-    $('#g').innerHTML = guilds.map(g => `<option value="${g.id}">${esc(g.name)}</option>`).join('');
-    if (guilds.some(g => g.id === prev)) $('#g').value = prev;
-    fillChannels();
+    const data = await (await fetch('/api/guilds')).json();
+    const sig = JSON.stringify(data);
+    guilds = data;
+    if (sig !== guildSig) {          // only rebuild the dropdowns when something actually changed
+      guildSig = sig;
+      const prev = $('#g').value || store.get('sendGuild');
+      $('#g').innerHTML = guilds.map(g => `<option value="${g.id}">${esc(g.name)}</option>`).join('');
+      if (guilds.some(g => g.id === prev)) $('#g').value = prev;
+      fillChannels();
+    }
     load();
   } catch {}
 }
 $('#g').addEventListener('change', fillChannels);
+$('#c').addEventListener('change', () => store.set('sendChannel', $('#c').value));
 $('#sendBtn').addEventListener('click', async () => {
   const out = $('#sendMsg');
   const r = await fetch('/api/send', { method: 'POST', headers: {'Content-Type':'application/json'},
@@ -143,9 +202,306 @@ $('#sendBtn').addEventListener('click', async () => {
   const j = await r.json();
   out.className = r.ok ? 'ok' : 'err';
   out.textContent = r.ok ? 'Sent.' : (j.error || 'Failed');
-  if (r.ok) $('#m').value = '';
+  if (r.ok) { $('#m').value = ''; ed.innerHTML = ''; cnt(); }
 });
 
+/* ---- rich message editor: WYSIWYG preview <-> Discord markdown ---- */
+const ed = $('#ed');
+
+function mdInline(s) {
+  const st = [];
+  const keep = h => { st.push(h); return '\u0000' + (st.length - 1) + '\u0000'; };
+  s = s.replace(/`([^`\n]+)`/g, (_, c) => keep('<code>' + esc(c) + '</code>'));
+  s = s.replace(/\\([\\*_~`|>#\-\[\]()])/g, (_, c) => keep(esc(c)));
+  s = s.replace(/<(a?):(\w+):(\d+)>/g, (raw, a, n, id) => keep('<img class="emoji" data-e="' + esc(raw) + '" src="https://cdn.discordapp.com/emojis/' + id + (a ? '.gif' : '.webp') + '?size=48" alt=":' + esc(n) + ':">'));
+  s = s.replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g, (_, t, u) => keep('<a href="' + esc(u) + '">' + esc(t) + '</a>'));
+  s = s.replace(/https?:\/\/[^\s<>*|]+/g, u => keep('<a href="' + esc(u) + '">' + esc(u) + '</a>'));
+  const roleOf = id => { for (const g of guilds) { const r = (g.mentionRoles || []).find(x => x.id === id); if (r) return r; } return null; };
+  const pill = (raw, label, color) => keep('<span class="mention" contenteditable="false" data-e="' + esc(raw) + '"' + (color ? ' style="color:' + esc(color) + '"' : '') + '>' + esc(label) + '</span>');
+  s = s.replace(/<@&(\d+)>/g, (raw, id) => { const r = roleOf(id); return pill(raw, '@' + (r ? r.name : 'unknown-role'), r?.color); });
+  s = s.replace(/<@!?(\d+)>/g, (raw, id) => pill(raw, '@' + (memberCache.get(id)?.name || 'unknown-user')));
+  s = s.replace(/(^|[^\w])@(everyone|here)(?!\w)/g, (_, pre, w) => pre + pill('@' + w, '@' + w));
+  s = esc(s)
+    .replace(/\|\|([\s\S]+?)\|\|/g, '<span class="spoiler">$1</span>')
+    .replace(/\*\*\*([\s\S]+?)\*\*\*/g, '<b><i>$1</i></b>')
+    .replace(/\*\*([\s\S]+?)\*\*/g, '<b>$1</b>')
+    .replace(/__([\s\S]+?)__/g, '<u>$1</u>')
+    .replace(/~~([\s\S]+?)~~/g, '<s>$1</s>')
+    .replace(/\*([^*\n]+?)\*/g, '<i>$1</i>')
+    .replace(/(^|[^\w])_([^_\n]+?)_(?!\w)/g, '$1<i>$2</i>');
+  for (let n = 0; n < 5 && /\u0000\d+\u0000/.test(s); n++) s = s.replace(/\u0000(\d+)\u0000/g, (_, i) => st[i]);
+  return s;
+}
+
+function mdBlocks(text) {
+  const lines = text.split('\n');
+  let html = '', i = 0, m;
+  while (i < lines.length) {
+    if (/^> ?/.test(lines[i])) {
+      const q = [];
+      while (i < lines.length && /^> ?/.test(lines[i])) q.push(mdInline(lines[i++].replace(/^> ?/, '')));
+      html += '<blockquote>' + q.join('<br>') + '</blockquote>';
+    } else if ((m = /^(#{1,3}) (.*)$/.exec(lines[i]))) {
+      html += `<h${m[1].length}>${mdInline(m[2])}</h${m[1].length}>`; i++;
+    } else if (/^[-*] /.test(lines[i])) {
+      const li = [];
+      while (i < lines.length && /^[-*] /.test(lines[i])) li.push('<li>' + mdInline(lines[i++].slice(2)) + '</li>');
+      html += '<ul>' + li.join('') + '</ul>';
+    } else {
+      html += '<div>' + (lines[i] === '' ? '<br>' : mdInline(lines[i])) + '</div>'; i++;
+    }
+  }
+  return html;
+}
+
+function mdToHtml(md) {
+  if (!md) return '';
+  const re = /```(?:([\w+-]+)\n)?([\s\S]*?)```/g;
+  let html = '', last = 0, m, afterPre = false;
+  const seg = (t, before) => {
+    if (afterPre) t = t.replace(/^\n/, '');
+    if (before) t = t.replace(/\n$/, '');
+    return t === '' && (afterPre || before) ? '' : mdBlocks(t);
+  };
+  while ((m = re.exec(md))) {
+    html += seg(md.slice(last, m.index), true);
+    html += '<pre' + (m[1] ? ' data-lang="' + esc(m[1]) + '"' : '') + '>' + esc(m[2].replace(/^\n/, '').replace(/\n$/, '')) + '</pre>';
+    last = re.lastIndex; afterPre = true;
+  }
+  return html + seg(md.slice(last), false);
+}
+
+const BLOCKS = new Set(['DIV', 'P', 'BLOCKQUOTE', 'UL', 'OL', 'LI', 'PRE', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6']);
+const escText = s => s.split(/(https?:\/\/[^\s<>*|]+)/).map((p, i) => i % 2 ? p : p.replace(/([\\*_~`|])/g, '\\$1')).join('');
+const mark = (m, s) => { const x = /^(\s*)([\s\S]*?)(\s*)$/.exec(s); return x[2] ? x[1] + m + x[2] + m + x[3] : s; };
+const trimNl = s => s.replace(/^\n+|\n+$/g, '');
+
+function kidsMd(n) {
+  let out = '';
+  for (const c of n.childNodes) {
+    if (c.nodeType === 1 && BLOCKS.has(c.tagName)) {
+      if (out && !out.endsWith('\n')) out += '\n';
+      out += blockMd(c);
+      if (!out.endsWith('\n')) out += '\n';
+    } else out += nodeMd(c);
+  }
+  return out;
+}
+
+function blockMd(n) {
+  const t = n.tagName;
+  if (t === 'PRE') return '```' + (n.dataset.lang || '') + '\n' + n.innerText.replace(/\n$/, '') + '\n```';
+  if (t === 'BLOCKQUOTE') return trimNl(kidsMd(n)).split('\n').map(l => '> ' + l).join('\n');
+  if (t === 'UL' || t === 'OL') return [...n.children].map(li => '- ' + trimNl(kidsMd(li)).replace(/\n/g, ' ')).join('\n');
+  if (t === 'LI') return '- ' + trimNl(kidsMd(n));
+  if (/^H[1-6]$/.test(t)) return '#'.repeat(Math.min(3, +t[1])) + ' ' + trimNl(kidsMd(n)).replace(/\n/g, ' ');
+  return kidsMd(n);
+}
+
+function nodeMd(c) {
+  if (c.nodeType === 3) return escText(c.nodeValue.replace(/\u00a0/g, ' '));
+  if (c.nodeType !== 1) return '';
+  const t = c.tagName, st = c.style;
+  if (t === 'BR') return '\n';
+  if (t === 'IMG') return c.dataset.e || '';
+  if (t === 'SPAN' && c.dataset.e) return c.dataset.e;
+  if (t === 'CODE') { const x = c.textContent; return !x ? '' : x.includes('`') ? '`` ' + x + ' ``' : '`' + x + '`'; }
+  let r = kidsMd(c);
+  if (t === 'A') {
+    const h = c.getAttribute('href') || '';
+    return !h || r === h ? r : '[' + r.replace(/\n/g, ' ') + '](' + h.replace(/\)/g, '%29') + ')';
+  }
+  const deco = (st.textDecorationLine || '') + (st.textDecoration || '');
+  if (t === 'SPAN' && c.classList.contains('spoiler')) r = mark('||', r);
+  if (t === 'B' || t === 'STRONG' || /^(bold|[6-9]00)$/.test(st.fontWeight)) r = mark('**', r);
+  if (t === 'I' || t === 'EM' || st.fontStyle === 'italic') r = mark('*', r);
+  if (t === 'U' || /underline/.test(deco)) r = mark('__', r);
+  if (t === 'S' || t === 'STRIKE' || t === 'DEL' || /line-through/.test(deco)) r = mark('~~', r);
+  return r;
+}
+
+const htmlToMd = root => kidsMd(root).replace(/\n+$/, '');
+
+function cnt() {
+  const n = $('#m').value.length;
+  $('#cnt').textContent = n;
+  $('#cnt').style.color = n > 2000 ? '#d33' : '';
+  $('#mnWarn').hidden = !(/<@[&!]?\d+>|@everyone|@here/.test($('#m').value) && !$('#mn').checked);
+}
+function fromEd() { $('#m').value = htmlToMd(ed); cnt(); }
+function toEd() { ed.innerHTML = mdToHtml($('#m').value); cnt(); }
+
+function wrapSel(tag, cls) {
+  const sel = getSelection();
+  if (!sel.rangeCount || !ed.contains(sel.anchorNode)) return;
+  const r = sel.getRangeAt(0);
+  const base = r.commonAncestorContainer.nodeType === 1 ? r.commonAncestorContainer : r.commonAncestorContainer.parentElement;
+  const hit = base.closest(cls ? tag + '.' + cls : tag);
+  if (hit && ed.contains(hit)) { hit.replaceWith(...hit.childNodes); return; }
+  if (r.collapsed) return;
+  const el = document.createElement(tag);
+  if (cls) el.className = cls;
+  el.appendChild(r.extractContents());
+  r.insertNode(el);
+  const nr = document.createRange(); nr.selectNodeContents(el);
+  sel.removeAllRanges(); sel.addRange(nr);
+}
+function fmtBlock(tag) {
+  const cur = (document.queryCommandValue('formatBlock') || '').toLowerCase();
+  document.execCommand('formatBlock', false, '<' + (cur === tag ? 'div' : tag) + '>');
+}
+const cmds = {
+  bold: () => document.execCommand('bold'),
+  italic: () => document.execCommand('italic'),
+  underline: () => document.execCommand('underline'),
+  strike: () => document.execCommand('strikeThrough'),
+  spoiler: () => wrapSel('span', 'spoiler'),
+  code: () => wrapSel('code'),
+  codeblock: () => fmtBlock('pre'),
+  quote: () => fmtBlock('blockquote'),
+  heading: () => fmtBlock('h2'),
+  list: () => document.execCommand('insertUnorderedList'),
+  mention: () => {
+    const pop = $('#apop'); $('#epop').hidden = true; pop.hidden = !pop.hidden;
+    if (!pop.hidden) { renderMentions(); if (atTab === 'people') loadPeople(); $('#asearch').focus(); }
+  },
+  emoji: () => { const pop = $('#epop'); $('#apop').hidden = true; pop.hidden = !pop.hidden; if (!pop.hidden) { renderEmojis(); $('#esearch').focus(); } },
+  link: () => {
+    const collapsed = getSelection().isCollapsed;
+    let u = prompt('Link URL');
+    if (!u) return;
+    if (!/^https?:\/\//i.test(u)) u = 'https://' + u;
+    ed.focus();
+    if (collapsed) document.execCommand('insertHTML', false, '<a href="' + esc(u) + '">' + esc(u) + '</a>');
+    else document.execCommand('createLink', false, u);
+  },
+};
+let savedRange = null;
+document.addEventListener('selectionchange', () => {
+  const sel = getSelection();
+  if (sel.rangeCount && ed.contains(sel.anchorNode)) savedRange = sel.getRangeAt(0).cloneRange();
+});
+function renderEmojis() {
+  const g = guilds.find(x => x.id === $('#g').value);
+  const q = $('#esearch').value.trim().toLowerCase();
+  const list = (g?.emojis || []).filter(e => !q || e.name.toLowerCase().includes(q));
+  $('#egrid').innerHTML = list.length
+    ? list.map(e => `<button type="button" data-id="${e.id}" data-n="${esc(e.name)}" data-a="${e.animated ? 1 : 0}" title=":${esc(e.name)}:"><img src="https://cdn.discordapp.com/emojis/${e.id}.${e.animated ? 'gif' : 'webp'}?size=48" alt=""></button>`).join('')
+    : '<p>No custom emojis found for this server.</p>';
+}
+function insertEmoji(id, name, animated) {
+  ed.focus();
+  const sel = getSelection(); sel.removeAllRanges();
+  if (savedRange) sel.addRange(savedRange);
+  else { const r = document.createRange(); r.selectNodeContents(ed); r.collapse(false); sel.addRange(r); }
+  document.execCommand('insertHTML', false, mdInline(`<${animated ? 'a' : ''}:${name}:${id}>`));
+  fromEd();
+}
+$('#egrid').addEventListener('mousedown', e => e.preventDefault());
+$('#egrid').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (b) insertEmoji(b.dataset.id, b.dataset.n, b.dataset.a === '1');
+});
+$('#esearch').addEventListener('input', renderEmojis);
+document.addEventListener('click', e => {
+  if (!e.target.closest('#epop') && !e.target.closest('[data-c=emoji]')) $('#epop').hidden = true;
+});
+const memberCache = new Map();
+let atTab = 'roles', people = [], peopleErr = '', peopleReq = 0, peopleTimer = null;
+
+function insertAtCaret(html) {
+  ed.focus();
+  const sel = getSelection(); sel.removeAllRanges();
+  if (savedRange) sel.addRange(savedRange);
+  else { const r = document.createRange(); r.selectNodeContents(ed); r.collapse(false); sel.addRange(r); }
+  document.execCommand('insertHTML', false, html);
+  fromEd();
+}
+function renderMentions() {
+  const g = guilds.find(x => x.id === $('#g').value);
+  const q = $('#asearch').value.trim().toLowerCase();
+  document.querySelectorAll('#apop .tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === atTab));
+  let html = '';
+  if (atTab === 'roles') {
+    const items = [{ tok: '@everyone', name: 'everyone' }, { tok: '@here', name: 'here' }]
+      .concat((g?.mentionRoles || []).map(r => ({ tok: `<@&${r.id}>`, name: r.name, color: r.color, dim: !r.mentionable })))
+      .filter(r => !q || r.name.toLowerCase().includes(q));
+    html = items.map(r => `<button type="button" data-tok="${esc(r.tok)}" class="${r.dim ? 'dim' : ''}" title="${r.dim ? 'Not mentionable: the bot needs the Mention All Roles permission' : ''}"><span style="color:${esc(r.color || 'inherit')}">@${esc(r.name)}</span></button>`).join('');
+    if (!html) html = '<p>No matching roles.</p>';
+  } else {
+    html = people.map(m => `<button type="button" data-tok="${esc('<@' + m.id + '>')}">${m.avatar ? `<img src="${esc(m.avatar)}" alt="">` : ''}<span>${esc(m.name)}</span><small>${esc(m.user)}</small></button>`).join('');
+    if (!html) html = '<p>' + (peopleErr ? esc(peopleErr) : q ? 'No one found.' : 'Type a name to search this server.') + '</p>';
+  }
+  $('#alist').innerHTML = html;
+}
+async function loadPeople() {
+  const id = ++peopleReq;
+  try {
+    const r = await fetch(`/api/members?guildId=${encodeURIComponent($('#g').value)}&q=${encodeURIComponent($('#asearch').value.trim())}`);
+    const j = await r.json();
+    if (id !== peopleReq) return;
+    if (!r.ok) throw new Error(j.error || 'Search failed');
+    people = j; peopleErr = '';
+    j.forEach(m => memberCache.set(m.id, m));
+  } catch (e) { if (id !== peopleReq) return; people = []; peopleErr = 'Could not search people: ' + e.message; }
+  renderMentions();
+}
+function onGuildChange() {
+  people = []; peopleErr = ''; peopleReq++;
+  renderMentions();
+  if (atTab === 'people' && !$('#apop').hidden) loadPeople();
+}
+function gateMentions() {
+  const on = $('#mn').checked, b = $('#atBtn');
+  b.disabled = !on;
+  b.title = on ? 'Mention a role or person' : 'Tick "Allow mentions" first';
+  if (!on) $('#apop').hidden = true;
+  cnt();
+}
+$('#apop .tabs').addEventListener('click', e => {
+  const b = e.target.closest('button[data-t]');
+  if (!b) return;
+  atTab = b.dataset.t; $('#asearch').value = '';
+  renderMentions();
+  if (atTab === 'people') loadPeople();
+  $('#asearch').focus();
+});
+$('#asearch').addEventListener('input', () => {
+  renderMentions();
+  if (atTab === 'people') { clearTimeout(peopleTimer); peopleTimer = setTimeout(loadPeople, 250); }
+});
+$('#alist').addEventListener('mousedown', e => e.preventDefault());
+$('#alist').addEventListener('click', e => {
+  const b = e.target.closest('button[data-tok]');
+  if (b) insertAtCaret(mdInline(b.dataset.tok) + '&nbsp;');
+});
+document.addEventListener('click', e => {
+  if (!e.target.closest('#apop') && !e.target.closest('[data-c=mention]')) $('#apop').hidden = true;
+});
+$('#mn').addEventListener('change', gateMentions);
+
+$('#tools').addEventListener('mousedown', e => e.preventDefault());
+$('#tools').addEventListener('click', e => {
+  const b = e.target.closest('button[data-c]');
+  if (!b) return;
+  ed.focus(); cmds[b.dataset.c](); fromEd();
+});
+ed.addEventListener('focus', () => {
+  document.execCommand('styleWithCSS', false, false);
+  document.execCommand('defaultParagraphSeparator', false, 'div');
+});
+ed.addEventListener('input', fromEd);
+$('#m').addEventListener('input', toEd);
+ed.addEventListener('paste', e => {
+  e.preventDefault();
+  const t = (e.clipboardData || window.clipboardData).getData('text/plain');
+  const multi = t.includes('\n') || /^(#{1,3} |> |[-*] |```)/.test(t);
+  document.execCommand('insertHTML', false, multi ? mdToHtml(t) : mdInline(t));
+  fromEd();
+});
+ed.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); $('#sendBtn').click(); } });
+
+gateMentions();
 async function load() { try { render(await (await fetch('/api/state')).json()); } catch {} }
 setTimeout(loadGuilds, 1500); setInterval(loadGuilds, 30000);
 load(); setInterval(load, 5000);
