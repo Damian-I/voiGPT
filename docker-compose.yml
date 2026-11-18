@@ -1,0 +1,14 @@
+services:
+  discord-bot:
+    build: .
+    container_name: discord-bot
+    restart: unless-stopped
+    env_file:
+      - path: .env        # optional, git-ignored: DISCORD_TOKEN, ADMIN_PASSWORD
+        required: false
+    environment:
+      PORT: "3000"
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./data:/data      # config.json and secrets.json live here (git-ignored)

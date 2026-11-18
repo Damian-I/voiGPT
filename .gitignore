@@ -1,0 +1,5 @@
+# secrets and runtime state: never commit
+data/
+.env
+node_modules/
+*.zip

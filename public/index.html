@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bot Control Panel</title>
+<style>
+:root{--bg:#f5f5f7;--card:#fff;--fg:#1c1c1e;--mut:#6b6b70;--bd:#dcdce0;--ac:#5865f2}
+@media(prefers-color-scheme:dark){:root{--bg:#18181b;--card:#222226;--fg:#eee;--mut:#9a9aa2;--bd:#38383e}}
+body{margin:0;font:15px system-ui,sans-serif;background:var(--bg);color:var(--fg)}
+main{max-width:1280px;margin:0 auto;padding:24px 16px}
+.grid{column-width:340px;column-gap:16px}
+.grid #bot{column-span:all}
+#mods{display:contents}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:16px;margin-bottom:16px;break-inside:avoid}
+h1{font-size:22px}h2{font-size:17px;margin:0}p{color:var(--mut);margin:4px 0 12px}
+label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
+label.chk{display:flex;gap:6px;align-items:center;color:var(--fg)}
+input,select,textarea{width:100%;box-sizing:border-box;padding:8px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--fg)}
+input[type=checkbox]{width:auto}
+textarea{min-height:90px;resize:vertical;font:inherit}
+button{margin-top:14px;padding:8px 16px;border:0;border-radius:8px;background:var(--ac);color:#fff;cursor:pointer}
+button.add,button.rm{background:transparent;color:var(--fg);border:1px solid var(--bd);margin-top:8px;padding:5px 10px;font-size:13px}
+.lrow{border:1px solid var(--bd);border-radius:8px;padding:4px 10px 10px;margin-top:8px}
+.row{display:flex;justify-content:space-between;align-items:center}
+.pill{font-size:12px;padding:2px 8px;border-radius:99px;border:1px solid var(--bd)}
+.live{background:#9146ff;color:#fff;border-color:#9146ff}
+.err{color:#d33;font-size:13px;margin-top:8px}.ok{color:#2a9d4a;font-size:13px;margin-top:8px}
+</style></head><body><main>
+<h1>Bot Control Panel</h1>
+<div class="grid">
+<div id="bot" class="card"></div>
+<div id="send" class="card"><h2>Send a message</h2><p>Post as the bot to any channel it can write in.</p>
+<label>Server</label><select id="g"></select>
+<label>Channel</label><select id="c"></select>
+<label>Message</label><textarea id="m" maxlength="2000"></textarea>
+<label class="chk"><input type="checkbox" id="mn"> Allow @mentions / @everyone to ping</label>
+<button id="sendBtn">Send</button><div id="sendMsg"></div></div>
+<div id="mods"></div>
+</div></main>
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let editing = false, guilds = [], mods = [];
+
+function chanGroups(g, sel, showGuild) {
+  let last = null, html = '';
+  for (const c of g.channels || []) {
+    const label = (showGuild ? `${g.name} · ` : '') + (c.category || 'No category');
+    if (label !== last) { if (last !== null) html += '</optgroup>'; html += `<optgroup label="${esc(label)}">`; last = label; }
+    html += `<option value="${c.id}" ${c.id === sel ? 'selected' : ''}>#${esc(c.name)}</option>`;
+  }
+  return last !== null ? html + '</optgroup>' : '';
+}
+
+function grouped(kind, v) {
+  const key = kind === 'role' ? 'roles' : 'channels';
+  const known = guilds.some(g => (g[key] || []).some(x => x.id === v));
+  const body = kind === 'role'
+    ? guilds.map(g => `<optgroup label="${esc(g.name)}">${(g.roles || []).map(x => `<option value="${x.id}" ${x.id === v ? 'selected' : ''}>@${esc(x.name)}</option>`).join('')}</optgroup>`).join('')
+    : guilds.map(g => chanGroups(g, v, guilds.length > 1)).join('');
+  return '<option value="">None</option>' + body
+    + (v && !known ? `<option value="${esc(v)}" selected>${esc(v)} (unavailable)</option>` : '');
+}
+
+function rowHtml(f, row = {}) {
+  return `<div class="lrow">${f.fields.map(s => field(s, row[s.key] ?? s.default ?? '', 'data-sub')).join('')}<button type="button" class="rm">Remove</button></div>`;
+}
+
+function field(f, v, attr = 'data-k') {
+  const a = `${attr}="${f.key}"`;
+  if (f.type === 'boolean') return `<label class="chk"><input type="checkbox" ${a} ${v ? 'checked' : ''}> ${esc(f.label)}</label>`;
+  if (f.type === 'channel' || f.type === 'role') return `<label>${esc(f.label)}</label><select ${a}>${grouped(f.type, v)}</select>`;
+  if (f.type === 'select') return `<label>${esc(f.label)}</label><select ${a}>${f.options.map(o => `<option ${o === v ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
+  if (f.type === 'list') {
+    const rows = Array.isArray(v) ? v : [];
+    return `<label>${esc(f.label)}</label><div class="list" data-list="${f.key}">${rows.map(r => rowHtml(f, r)).join('')}</div><button type="button" class="add" data-add="${f.key}">+ Add</button>`;
+  }
+  const t = f.type === 'password' ? 'password' : f.type === 'number' ? 'number' : 'text';
+  return `<label>${esc(f.label)}</label><input ${a} type="${t}" value="${esc(v)}" placeholder="${esc(f.placeholder || '')}">`;
+}
+
+function render(state) {
+  const b = state.bot;
+  $('#bot').innerHTML = `<div class="row"><h2>${b.ready ? esc(b.tag) : 'Connecting…'}</h2><span class="pill">${b.ready ? `${b.guilds} server(s) · ${b.ping}ms` : 'offline'}</span></div>`;
+  mods = state.modules;
+  if (editing) return;
+  $('#mods').innerHTML = mods.map(m => {
+    const s = m.status;
+    return `<div class="card" data-id="${m.id}">
+      <div class="row"><h2>${esc(m.name)}</h2>
+        <span>${s?.live ? '<span class="pill live">LIVE</span> ' : ''}<label class="chk" style="display:inline-flex;margin:0"><input type="checkbox" data-k="enabled" ${m.config.enabled ? 'checked' : ''}> Enabled</label></span></div>
+      <p>${esc(m.description)}</p>
+      ${m.schema.map(f => field(f, m.config[f.key])).join('')}
+      <button class="save">Save</button>
+      ${s?.error ? `<div class="err">${esc(s.error)}</div>` : ''}
+      ${s?.lastCheck ? `<p>Last check: ${new Date(s.lastCheck).toLocaleTimeString()}${s.live ? ` · ${esc(s.title)}` : ''}</p>` : ''}
+    </div>`;
+  }).join('');
+}
+
+document.addEventListener('focusin', e => { if (e.target.closest('#mods')) editing = true; });
+document.addEventListener('click', async e => {
+  const b = e.target.closest('button');
+  if (!b || !b.closest('#mods')) return;
+  const card = b.closest('.card');
+  if (b.classList.contains('rm')) { editing = true; b.closest('.lrow').remove(); return; }
+  if (b.classList.contains('add')) {
+    editing = true;
+    const f = mods.find(m => m.id === card.dataset.id).schema.find(x => x.key === b.dataset.add);
+    card.querySelector(`[data-list="${f.key}"]`).insertAdjacentHTML('beforeend', rowHtml(f));
+    return;
+  }
+  if (!b.classList.contains('save')) return;
+  const body = {};
+  card.querySelectorAll('[data-k]').forEach(el => body[el.dataset.k] = el.type === 'checkbox' ? el.checked : el.value);
+  card.querySelectorAll('[data-list]').forEach(l => {
+    body[l.dataset.list] = [...l.querySelectorAll('.lrow')].map(r => {
+      const o = {}; r.querySelectorAll('[data-sub]').forEach(el => o[el.dataset.sub] = el.value); return o;
+    });
+  });
+  b.textContent = 'Saving…';
+  await fetch(`/api/modules/${card.dataset.id}`, { method: 'PUT', headers: {'Content-Type':'application/json'}, body: JSON.stringify(body) });
+  editing = false; load();
+});
+
+function fillChannels() {
+  const g = guilds.find(x => x.id === $('#g').value);
+  $('#c').innerHTML = g ? chanGroups(g, null, false) : '';
+}
+async function loadGuilds() {
+  try {
+    guilds = await (await fetch('/api/guilds')).json();
+    const prev = $('#g').value;
+    $('#g').innerHTML = guilds.map(g => `<option value="${g.id}">${esc(g.name)}</option>`).join('');
+    if (guilds.some(g => g.id === prev)) $('#g').value = prev;
+    fillChannels();
+    load();
+  } catch {}
+}
+$('#g').addEventListener('change', fillChannels);
+$('#sendBtn').addEventListener('click', async () => {
+  const out = $('#sendMsg');
+  const r = await fetch('/api/send', { method: 'POST', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ guildId: $('#g').value, channelId: $('#c').value, content: $('#m').value, allowMentions: $('#mn').checked }) });
+  const j = await r.json();
+  out.className = r.ok ? 'ok' : 'err';
+  out.textContent = r.ok ? 'Sent.' : (j.error || 'Failed');
+  if (r.ok) $('#m').value = '';
+});
+
+async function load() { try { render(await (await fetch('/api/state')).json()); } catch {} }
+setTimeout(loadGuilds, 1500); setInterval(loadGuilds, 30000);
+load(); setInterval(load, 5000);
+</script></body></html>

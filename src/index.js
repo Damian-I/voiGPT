@@ -1,0 +1,35 @@
+import { Client, Events, GatewayIntentBits, Partials } from 'discord.js';
+import { loadConfig, getModuleConfig, getSecret } from './config.js';
+import { modules } from './modules/index.js';
+import { startWeb } from './web.js';
+
+const token = getSecret('DISCORD_TOKEN');
+if (!token) { console.error('No DISCORD_TOKEN found (set the env var or add it to data/secrets.json)'); process.exit(1); }
+
+loadConfig();
+const client = new Client({
+  intents: [
+    GatewayIntentBits.Guilds,
+    GatewayIntentBits.GuildMessages,
+    GatewayIntentBits.GuildMessageReactions,
+    GatewayIntentBits.MessageContent, // privileged: enable in Developer Portal > Bot
+  ],
+  partials: [Partials.Message, Partials.Channel, Partials.Reaction],
+});
+const log = (...a) => console.log(new Date().toISOString(), ...a);
+
+const manager = {
+  async apply(mod) {
+    await mod.stop?.();
+    const config = getModuleConfig(mod);
+    if (config.enabled && client.isReady()) await mod.start({ client, config, log });
+  },
+};
+
+client.once(Events.ClientReady, async () => {
+  log(`Logged in as ${client.user.tag}`);
+  for (const m of modules) await manager.apply(m);
+});
+
+startWeb(client, manager, Number(process.env.PORT) || 3000);
+client.login(token);
