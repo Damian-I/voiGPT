@@ -22,7 +22,7 @@ export function setModuleConfig(id, value) {
   fs.writeFileSync(FILE, JSON.stringify(cfg, null, 2));
 }
 
-// Secrets come from environment variables, or from <DATA_DIR>/secrets.json (never committed to git).
+// Secrets come from environment variables, or from <DATA_DIR>/secrets.json
 export function getSecret(name) {
   if (process.env[name]) return process.env[name];
   try { return JSON.parse(fs.readFileSync(path.join(DIR, 'secrets.json'), 'utf8'))[name]; } catch { return undefined; }
