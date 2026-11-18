@@ -13,6 +13,7 @@ const client = new Client({
     GatewayIntentBits.GuildMessages,
     GatewayIntentBits.GuildMessageReactions,
     GatewayIntentBits.MessageContent, // privileged: enable in Developer Portal > Bot
+    GatewayIntentBits.GuildMembers,   // privileged: Server Members Intent (join/leave messages)
   ],
   partials: [Partials.Message, Partials.Channel, Partials.Reaction],
 });
@@ -32,4 +33,8 @@ client.once(Events.ClientReady, async () => {
 });
 
 startWeb(client, manager, Number(process.env.PORT) || 3000);
-client.login(token);
+client.login(token).catch(e => {
+  console.error('Login failed:', e.message);
+  if (/disallowed intents/i.test(e.message)) console.error('Enable "Message Content Intent" and "Server Members Intent" in the Developer Portal (Bot > Privileged Gateway Intents).');
+  process.exit(1);
+});

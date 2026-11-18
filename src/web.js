@@ -34,7 +34,7 @@ export function startWeb(client, manager, port) {
     res.json({
       bot: { ready: client.isReady(), tag: client.user?.tag ?? null, guilds: client.guilds.cache.size, ping: client.ws.ping },
       modules: modules.map(m => ({
-        id: m.id, name: m.name, description: m.description, schema: m.schema,
+        id: m.id, name: m.name, description: m.description, schema: m.schema, actions: m.actions || [],
         config: mask(m, getModuleConfig(m)), status: m.getStatus?.() ?? null,
       })),
     });
@@ -46,6 +46,7 @@ export function startWeb(client, manager, port) {
     const old = getModuleConfig(mod);
     const next = { enabled: !!req.body.enabled };
     for (const f of mod.schema) {
+      if (f.type === 'heading') continue;
       let v = req.body[f.key];
       if (f.type === 'password' && v === MASK) v = old[f.key];
       if (f.type === 'number') v = Number(v);
@@ -98,6 +99,13 @@ export function startWeb(client, manager, port) {
       await ch.send({ content: text, allowedMentions: allowMentions ? undefined : { parse: [] } });
       res.json({ ok: true });
     } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+
+  app.post('/api/modules/:id/actions/:action', async (req, res) => {
+    const mod = modules.find(m => m.id === req.params.id);
+    if (!mod?.runAction || !mod.actions?.some(a => a.id === req.params.action)) return res.sendStatus(404);
+    try { res.json({ ok: true, message: (await mod.runAction(req.params.action)) || 'Done' }); }
+    catch (e) { res.status(400).json({ error: e.message }); }
   });
 
   app.get('/api/members', async (req, res) => {

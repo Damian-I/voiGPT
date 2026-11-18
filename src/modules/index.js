@@ -2,4 +2,5 @@
 import twitchLive from './twitchLive.js';
 import starboard from './starboard.js';
 import reactionRoles from './reactionRoles.js';
-export const modules = [twitchLive, starboard, reactionRoles];
+import welcome from './welcome.js';
+export const modules = [twitchLive, starboard, reactionRoles, welcome];
