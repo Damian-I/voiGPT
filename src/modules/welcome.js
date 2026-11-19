@@ -91,7 +91,17 @@ async function onMessage(msg) {
   if (msg.guild && BOOST_TYPES.includes(msg.type)) await boost(msg.guild, msg.author);
 }
 
-const LIST_HELP = 'Placeholders: {user} (pings them), {username}, {displayname}, {server}, {memberCount}, {memberCountOrdinal}, {boostCount}, {boostTier}. Discord markdown works. One greeting is picked each time.';
+const VARS = [
+  { key: 'user', label: 'User', sample: '@NewMember' },
+  { key: 'username', label: 'Username', sample: 'NewMember' },
+  { key: 'displayname', label: 'Display name', sample: 'NewMember' },
+  { key: 'server', label: 'Server', sample: '$server' },
+  { key: 'memberCount', label: 'Member count', sample: '128' },
+  { key: 'memberCountOrdinal', label: 'Count (128th)', sample: '128th' },
+  { key: 'boostCount', label: 'Boosts', sample: '14' },
+  { key: 'boostTier', label: 'Boost tier', sample: '2' },
+];
+const LIST_HELP = 'Click an Insert button to add a placeholder. The editor shows sample values, and "User" pings the person.';
 
 export default {
   id: 'welcome',
@@ -107,13 +117,13 @@ export default {
         { text: 'Welcome to **{server}**, {user}! You are member {memberCountOrdinal}. 🎉' },
         { text: '{user} just landed. Say hi!' },
       ],
-      fields: [{ key: 'text', label: 'Greeting', type: 'markdown', placeholder: 'Welcome {user} to {server}!' }],
+      fields: [{ key: 'text', label: 'Greeting', type: 'markdown', variables: VARS, placeholder: 'Welcome {user} to {server}!' }],
     },
     { key: 'joinAutoRole', label: 'Role to give on join (optional)', type: 'role' },
     { key: 'joinWaitScreening', label: 'Wait until they accept the server rules before greeting', type: 'boolean', default: false },
     { key: 'joinIgnoreBots', label: 'Ignore bots joining or leaving', type: 'boolean', default: true },
     { key: 'joinDm', label: 'Also send them a private message', type: 'boolean', default: false },
-    { key: 'joinDmText', label: 'Private message', type: 'markdown', placeholder: 'Thanks for joining {server}!' },
+    { key: 'joinDmText', label: 'Private message', type: 'markdown', variables: VARS, placeholder: 'Thanks for joining {server}!' },
 
     { type: 'heading', label: 'Leave messages' },
     { key: 'leaveEnabled', label: 'Post when someone leaves', type: 'boolean', default: false },
@@ -121,7 +131,7 @@ export default {
     {
       key: 'leaveMessages', label: 'Messages', type: 'list', help: LIST_HELP,
       default: [{ text: '**{username}** has left the server.' }],
-      fields: [{ key: 'text', label: 'Message', type: 'markdown', placeholder: '{username} left.' }],
+      fields: [{ key: 'text', label: 'Message', type: 'markdown', variables: VARS, placeholder: '{username} left.' }],
     },
 
     { type: 'heading', label: 'Boost messages' },
@@ -130,7 +140,7 @@ export default {
     {
       key: 'boostMessages', label: 'Messages', type: 'list', help: LIST_HELP,
       default: [{ text: '💜 {user} just boosted **{server}**! We now have {boostCount} boosts.' }],
-      fields: [{ key: 'text', label: 'Message', type: 'markdown', placeholder: '{user} boosted the server!' }],
+      fields: [{ key: 'text', label: 'Message', type: 'markdown', variables: VARS, placeholder: '{user} boosted the server!' }],
     },
 
     { type: 'heading', label: 'Style' },

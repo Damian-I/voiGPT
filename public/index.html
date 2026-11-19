@@ -51,10 +51,13 @@ button.tb.on{background:var(--ac);color:#fff;border-color:var(--ac)}
 .alist p{margin:4px 0;font-size:13px}
 .sec{font-size:14px;margin:18px 0 0;padding-top:12px;border-top:1px solid var(--bd)}
 .hint{font-size:12px;color:var(--mut);margin:4px 0 0}
-.mdsrc{min-height:64px}
-.ed.mdprev{min-height:0;max-height:160px;margin-top:6px;border-style:dashed}
-.ed.mdprev:empty{display:none}
 .amsg{font-size:13px;margin-top:8px}
+.rte.compact .ed{min-height:56px}
+.rte.compact .tools,.rte.compact .vars{display:none}
+.rte.compact:focus-within .tools,.rte.compact:focus-within .vars{display:flex}
+.vars{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-bottom:8px;font-size:12px;color:var(--mut)}
+button.tb.var{font-size:12px;padding:2px 7px}
+.mention.ph{background:rgba(88,101,242,.1);border:1px dashed var(--ac)}
 .pop{border:1px solid var(--bd);border-radius:8px;background:var(--card);padding:8px;margin-bottom:8px}
 .pop[hidden]{display:none}
 .egrid{display:grid;grid-template-columns:repeat(auto-fill,34px);gap:2px;max-height:170px;overflow:auto;margin-top:6px}
@@ -71,14 +74,7 @@ button.tb.on{background:var(--ac);color:#fff;border-color:var(--ac)}
 <label>Server</label><select id="g"></select>
 <label>Channel</label><select id="c"></select>
 <label>Message</label>
-<div class="tools" id="tools"><button type="button" class="tb" data-c="bold" title="Bold (Ctrl+B)"><b>B</b></button><button type="button" class="tb" data-c="italic" title="Italic (Ctrl+I)"><i>I</i></button><button type="button" class="tb" data-c="underline" title="Underline (Ctrl+U)"><u>U</u></button><button type="button" class="tb" data-c="strike" title="Strikethrough"><s>S</s></button><button type="button" class="tb" data-c="spoiler" title="Spoiler">Spoiler</button><button type="button" class="tb" data-c="code" title="Inline code">Code</button><button type="button" class="tb" data-c="codeblock" title="Code block">Block</button><button type="button" class="tb" data-c="quote" title="Quote">Quote</button><button type="button" class="tb" data-c="list" title="Bullet list">List</button><button type="button" class="tb" data-c="heading" title="Heading">H</button><button type="button" class="tb" data-c="link" title="Link">Link</button><button type="button" class="tb" data-c="emoji" title="Server emojis">😀</button><button type="button" class="tb" data-c="mention" id="atBtn" title="Tick &quot;Allow mentions&quot; first" disabled>@</button></div>
-<div class="pop" id="epop" hidden><input id="esearch" placeholder="Search this server's emojis"><div class="egrid" id="egrid"></div></div>
-<div class="pop" id="apop" hidden><div class="tabs"><button type="button" class="tb on" data-t="roles">Roles</button><button type="button" class="tb" data-t="people">People</button></div><input id="asearch" placeholder="Search…"><div class="alist" id="alist"></div></div>
-<div class="pvhead" id="pvName">Bot</div>
-<div class="ed" id="ed" contenteditable="true" spellcheck="true" data-ph="Type your message… (Ctrl+Enter to send)"></div>
-<div class="cnt"><span id="cnt">0</span>/2000</div>
-<div id="mnWarn" class="err" hidden>Mentions in this message won't ping until you tick "Allow mentions".</div>
-<details><summary>Markdown source</summary><textarea id="m"></textarea></details>
+<div id="sendEditor"><textarea class="rte-src"></textarea></div>
 <label class="chk"><input type="checkbox" id="mn"> Allow mentions to ping (enables the @ button)</label>
 <button id="sendBtn">Send</button><div id="sendMsg"></div></div>
 <div id="mods"></div>
@@ -119,7 +115,7 @@ function field(f, v, attr = 'data-k') {
 function fieldBase(f, v, attr) {
   if (f.type === 'heading') return `<h3 class="sec">${esc(f.label)}</h3>`;
   const a = `${attr}="${f.key}"`;
-  if (f.type === 'markdown') return `<label>${esc(f.label)}</label><textarea ${a} class="mdsrc" placeholder="${esc(f.placeholder || '')}">${esc(v)}</textarea><div class="ed mdprev"></div>`;
+  if (f.type === 'markdown') return `<label>${esc(f.label)}</label><div class="rte-host" data-vars="${esc(JSON.stringify(f.variables || []))}"><textarea ${a} class="rte-src" placeholder="${esc(f.placeholder || '')}">${esc(v)}</textarea></div>`;
   if (f.type === 'boolean') return `<label class="chk"><input type="checkbox" ${a} ${v ? 'checked' : ''}> ${esc(f.label)}</label>`;
   if (f.type === 'channel' || f.type === 'role') return `<label>${esc(f.label)}</label><select ${a}>${grouped(f.type, v)}</select>`;
   if (f.type === 'select') return `<label>${esc(f.label)}</label><select ${a}>${f.options.map(o => `<option ${o === v ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
@@ -133,7 +129,7 @@ function fieldBase(f, v, attr) {
 
 function render(state) {
   const b = state.bot;
-  $('#pvName').textContent = (b.tag || 'Bot').split('#')[0];
+  sendEd.setHeader((b.tag || 'Bot').split('#')[0]);
   $('#bot').innerHTML = `<div class="row"><h2>${b.ready ? esc(b.tag) : 'Connecting…'}</h2><span class="pill">${b.ready ? `${b.guilds} server(s) · ${b.ping}ms` : 'offline'}</span></div>`;
   mods = state.modules;
   if (editing) return;
@@ -149,7 +145,7 @@ function render(state) {
       ${s?.lastCheck ? `<p>Last check: ${new Date(s.lastCheck).toLocaleTimeString()}${s.live ? ` · ${esc(s.title)}` : ''}</p>` : ''}
     </div>`;
   }).join('');
-  refreshPreviews($('#mods'));
+  initEditors($('#mods'));
   observeCards();
 }
 
@@ -163,7 +159,7 @@ document.addEventListener('click', async e => {
     editing = true;
     const f = mods.find(m => m.id === card.dataset.id).schema.find(x => x.key === b.dataset.add);
     card.querySelector(`[data-list="${f.key}"]`).insertAdjacentHTML('beforeend', rowHtml(f));
-    refreshPreviews(card);
+    initEditors(card);
     return;
   }
   if (b.classList.contains('act')) {
@@ -197,8 +193,7 @@ function fillChannels() {
   $('#c').innerHTML = g ? chanGroups(g, want, false) : '';
   if ($('#g').value) store.set('sendGuild', $('#g').value);
   if ($('#c').value) store.set('sendChannel', $('#c').value);
-  renderEmojis();
-  onGuildChange();
+  refreshEditors();
 }
 async function loadGuilds() {
   try {
@@ -220,17 +215,17 @@ $('#c').addEventListener('change', () => store.set('sendChannel', $('#c').value)
 $('#sendBtn').addEventListener('click', async () => {
   const out = $('#sendMsg');
   const r = await fetch('/api/send', { method: 'POST', headers: {'Content-Type':'application/json'},
-    body: JSON.stringify({ guildId: $('#g').value, channelId: $('#c').value, content: $('#m').value, allowMentions: $('#mn').checked }) });
+    body: JSON.stringify({ guildId: $('#g').value, channelId: $('#c').value, content: sendEd.value, allowMentions: $('#mn').checked }) });
   const j = await r.json();
   out.className = r.ok ? 'ok' : 'err';
   out.textContent = r.ok ? 'Sent.' : (j.error || 'Failed');
-  if (r.ok) { $('#m').value = ''; ed.innerHTML = ''; cnt(); }
+  if (r.ok) sendEd.setValue('');
 });
 
-/* ---- rich message editor: WYSIWYG preview <-> Discord markdown ---- */
-const ed = $('#ed');
+/* ================= Discord markdown <-> HTML (shared by every message editor) ================= */
+const memberCache = new Map();
 
-function mdInline(s) {
+function mdInline(s, ph) {
   const st = [];
   const keep = h => { st.push(h); return '\u0000' + (st.length - 1) + '\u0000'; };
   s = s.replace(/`([^`\n]+)`/g, (_, c) => keep('<code>' + esc(c) + '</code>'));
@@ -243,6 +238,7 @@ function mdInline(s) {
   s = s.replace(/<@&(\d+)>/g, (raw, id) => { const r = roleOf(id); return pill(raw, '@' + (r ? r.name : 'unknown-role'), r?.color); });
   s = s.replace(/<@!?(\d+)>/g, (raw, id) => pill(raw, '@' + (memberCache.get(id)?.name || 'unknown-user')));
   s = s.replace(/(^|[^\w])@(everyone|here)(?!\w)/g, (_, pre, w) => pre + pill('@' + w, '@' + w));
+  if (ph) s = s.replace(/\{(\w+)\}/g, (raw, k) => k in ph ? keep('<span class="mention ph" contenteditable="false" data-e="' + esc(raw) + '" title="' + esc(raw) + '">' + esc(ph[k]) + '</span>') : raw);
   s = esc(s)
     .replace(/\|\|([\s\S]+?)\|\|/g, '<span class="spoiler">$1</span>')
     .replace(/\*\*\*([\s\S]+?)\*\*\*/g, '<b><i>$1</i></b>')
@@ -255,35 +251,35 @@ function mdInline(s) {
   return s;
 }
 
-function mdBlocks(text) {
+function mdBlocks(text, ph) {
   const lines = text.split('\n');
   let html = '', i = 0, m;
   while (i < lines.length) {
     if (/^> ?/.test(lines[i])) {
       const q = [];
-      while (i < lines.length && /^> ?/.test(lines[i])) q.push(mdInline(lines[i++].replace(/^> ?/, '')));
+      while (i < lines.length && /^> ?/.test(lines[i])) q.push(mdInline(lines[i++].replace(/^> ?/, ''), ph));
       html += '<blockquote>' + q.join('<br>') + '</blockquote>';
     } else if ((m = /^(#{1,3}) (.*)$/.exec(lines[i]))) {
-      html += `<h${m[1].length}>${mdInline(m[2])}</h${m[1].length}>`; i++;
+      html += `<h${m[1].length}>${mdInline(m[2], ph)}</h${m[1].length}>`; i++;
     } else if (/^[-*] /.test(lines[i])) {
       const li = [];
-      while (i < lines.length && /^[-*] /.test(lines[i])) li.push('<li>' + mdInline(lines[i++].slice(2)) + '</li>');
+      while (i < lines.length && /^[-*] /.test(lines[i])) li.push('<li>' + mdInline(lines[i++].slice(2), ph) + '</li>');
       html += '<ul>' + li.join('') + '</ul>';
     } else {
-      html += '<div>' + (lines[i] === '' ? '<br>' : mdInline(lines[i])) + '</div>'; i++;
+      html += '<div>' + (lines[i] === '' ? '<br>' : mdInline(lines[i], ph)) + '</div>'; i++;
     }
   }
   return html;
 }
 
-function mdToHtml(md) {
+function mdToHtml(md, ph) {
   if (!md) return '';
   const re = /```(?:([\w+-]+)\n)?([\s\S]*?)```/g;
   let html = '', last = 0, m, afterPre = false;
   const seg = (t, before) => {
     if (afterPre) t = t.replace(/^\n/, '');
     if (before) t = t.replace(/\n$/, '');
-    return t === '' && (afterPre || before) ? '' : mdBlocks(t);
+    return t === '' && (afterPre || before) ? '' : mdBlocks(t, ph);
   };
   while ((m = re.exec(md))) {
     html += seg(md.slice(last, m.index), true);
@@ -321,12 +317,12 @@ function blockMd(n) {
 }
 
 function nodeMd(c) {
-  if (c.nodeType === 3) return escText(c.nodeValue.replace(/\u00a0/g, ' '));
+  if (c.nodeType === 3) return escText(c.nodeValue.replace(/\u00a0/g, ' ').replace(/\u200b/g, ''));
   if (c.nodeType !== 1) return '';
   const t = c.tagName, st = c.style;
   if (t === 'BR') return '\n';
   if (t === 'IMG') return c.dataset.e || '';
-  if (t === 'SPAN' && c.dataset.e) return c.dataset.e;
+  if (t === 'SPAN' && c.dataset.e) return c.dataset.e;   // emoji, mention and placeholder chips
   if (t === 'CODE') { const x = c.textContent; return !x ? '' : x.includes('`') ? '`` ' + x + ' ``' : '`' + x + '`'; }
   let r = kidsMd(c);
   if (t === 'A') {
@@ -344,194 +340,278 @@ function nodeMd(c) {
 
 const htmlToMd = root => kidsMd(root).replace(/\n+$/, '');
 
-function cnt() {
-  const n = $('#m').value.length;
-  $('#cnt').textContent = n;
-  $('#cnt').style.color = n > 2000 ? '#d33' : '';
-  $('#mnWarn').hidden = !(/<@[&!]?\d+>|@everyone|@here/.test($('#m').value) && !$('#mn').checked);
-}
-function fromEd() { $('#m').value = htmlToMd(ed); cnt(); }
-function toEd() { ed.innerHTML = mdToHtml($('#m').value); cnt(); }
+/* ================= RichEditor: the one reusable message editor =================
+   new RichEditor(hostElement, options)
+   - hostElement may contain a <textarea>; that textarea holds the Discord markdown (and keeps any data-k / data-sub
+     attributes, so forms read it like any other field).
+   - options: variables [{key,label,sample}] adds "Insert" chips for placeholders (sample '$server' = the server name),
+              mentions: () => bool  adds an @ button that is only usable while the function returns true,
+              compact, placeholder, onSubmit (Ctrl+Enter), header (text above the editor) */
+const RTE_BTNS = [['bold', '<b>B</b>', 'Bold (Ctrl+B)'], ['italic', '<i>I</i>', 'Italic (Ctrl+I)'], ['underline', '<u>U</u>', 'Underline (Ctrl+U)'], ['strike', '<s>S</s>', 'Strikethrough'], ['spoiler', 'Spoiler', 'Spoiler'], ['code', 'Code', 'Inline code'], ['codeblock', 'Block', 'Code block'], ['quote', 'Quote', 'Quote'], ['list', 'List', 'Bullet list'], ['heading', 'H', 'Heading'], ['link', 'Link', 'Link'], ['emoji', '😀', 'Server emojis']];
 
-function wrapSel(tag, cls) {
-  const sel = getSelection();
-  if (!sel.rangeCount || !ed.contains(sel.anchorNode)) return;
-  const r = sel.getRangeAt(0);
-  const base = r.commonAncestorContainer.nodeType === 1 ? r.commonAncestorContainer : r.commonAncestorContainer.parentElement;
-  const hit = base.closest(cls ? tag + '.' + cls : tag);
-  if (hit && ed.contains(hit)) { hit.replaceWith(...hit.childNodes); return; }
-  if (r.collapsed) return;
-  const el = document.createElement(tag);
-  if (cls) el.className = cls;
-  el.appendChild(r.extractContents());
-  r.insertNode(el);
-  const nr = document.createRange(); nr.selectNodeContents(el);
-  sel.removeAllRanges(); sel.addRange(nr);
+class RichEditor {
+  constructor(host, o = {}) {
+    this.host = host; this.o = o; host._rte = this;
+    this.vars = o.variables || [];
+    this.tab = 'roles'; this.people = []; this.peopleErr = ''; this.req = 0; this.timer = null; this.saved = null;
+    this.src = host.querySelector('textarea') || document.createElement('textarea');
+    this.src.classList.add('rte-src'); this.src.remove();
+    host.classList.add('rte'); if (o.compact) host.classList.add('compact');
+    host.innerHTML = `
+      <div class="tools">${RTE_BTNS.map(([c, l, t]) => `<button type="button" class="tb" data-c="${c}" title="${t}">${l}</button>`).join('')}${o.mentions ? '<button type="button" class="tb" data-c="mention" title="Mention a role or person">@</button>' : ''}</div>
+      ${this.vars.length ? `<div class="vars"><span>Insert:</span>${this.vars.map(v => `<button type="button" class="tb var" data-v="${esc(v.key)}" title="{${esc(v.key)}}">${esc(v.label)}</button>`).join('')}</div>` : ''}
+      <div class="pop epop" hidden><input class="esearch" placeholder="Search this server's emojis"><div class="egrid"></div></div>
+      <div class="pop apop" hidden><div class="tabs"><button type="button" class="tb on" data-t="roles">Roles</button><button type="button" class="tb" data-t="people">People</button></div><input class="asearch" placeholder="Search…"><div class="alist"></div></div>
+      <div class="pvhead" hidden></div>
+      <div class="ed" contenteditable="true" spellcheck="true" data-ph="${esc(o.placeholder || 'Type a message…')}"></div>
+      <div class="cnt"><span class="n">0</span>/2000</div>
+      <div class="err warn" hidden>Mentions in this message won't ping until you tick "Allow mentions".</div>
+      <details><summary>Markdown source</summary><div class="slot"></div></details>`;
+    this.q = s => host.querySelector(s);
+    this.q('.slot').appendChild(this.src);
+    this.ed = this.q('.ed'); this.ed.rte = this;
+    this.lastGuild = this.guild()?.name || '';
+    this.bind();
+    this.toEd(); this.gate();
+    if (o.header) this.setHeader(o.header);
+  }
+
+  get value() { return this.src.value; }
+  setValue(v) { this.src.value = v; this.toEd(); this.count(); }
+  setHeader(t) { const h = this.q('.pvhead'); h.textContent = t || ''; h.hidden = !t; }
+  guildId() { return this.o.guildId ? this.o.guildId() : ($('#g').value || guilds[0]?.id); }
+  guild() { return guilds.find(g => g.id === this.guildId()); }
+  phMap() { return this.vars.length ? Object.fromEntries(this.vars.map(v => [v.key, v.sample === '$server' ? (this.guild()?.name || 'Your Server') : v.sample])) : null; }
+  toEd() { this.ed.innerHTML = mdToHtml(this.src.value, this.phMap()); this.count(); }
+  fromEd() { this.src.value = htmlToMd(this.ed); this.count(); this.o.onChange?.(this.src.value); }
+
+  count() {
+    const v = this.src.value, n = v.length, el = this.q('.n');
+    el.textContent = n; el.style.color = n > 2000 ? '#d33' : '';
+    this.q('.warn').hidden = !(this.o.mentions && /<@[&!]?\d+>|@everyone|@here/.test(v) && !this.o.mentions());
+  }
+
+  gate() {
+    const b = this.q('[data-c=mention]');
+    if (!b) return;
+    const on = !!this.o.mentions();
+    b.disabled = !on; b.title = on ? 'Mention a role or person' : 'Tick "Allow mentions" first';
+    if (!on) this.q('.apop').hidden = true;
+    this.count();
+  }
+
+  refresh() {   // called when the server list/selection changes
+    this.people = []; this.peopleErr = ''; this.req++;
+    if (!this.q('.epop').hidden) this.renderEmojis();
+    if (this.o.mentions && !this.q('.apop').hidden) { this.renderMentions(); if (this.tab === 'people') this.loadPeople(); }
+    const name = this.guild()?.name || '';
+    if (this.vars.length && name !== this.lastGuild) { this.lastGuild = name; this.toEd(); }
+  }
+
+  bind() {
+    const { host, ed, src } = this;
+    host.querySelectorAll('.tools,.vars').forEach(t => t.addEventListener('mousedown', e => e.preventDefault()));
+    this.q('.tools').addEventListener('click', e => {
+      const b = e.target.closest('button[data-c]');
+      if (!b) return;
+      ed.focus(); this.run(b.dataset.c); this.fromEd();
+    });
+    this.q('.vars')?.addEventListener('click', e => {
+      const b = e.target.closest('button[data-v]');
+      if (b) this.insertAtCaret(mdInline('{' + b.dataset.v + '}', this.phMap()));
+    });
+    ed.addEventListener('focus', () => {
+      document.execCommand('styleWithCSS', false, false);
+      document.execCommand('defaultParagraphSeparator', false, 'div');
+    });
+    ed.addEventListener('input', () => this.fromEd());
+    src.addEventListener('input', () => this.toEd());
+    ed.addEventListener('paste', e => {
+      e.preventDefault();
+      const t = (e.clipboardData || window.clipboardData).getData('text/plain');
+      const multi = t.includes('\n') || /^(#{1,3} |> |[-*] |```)/.test(t);
+      const ph = this.phMap();
+      if (multi) { document.execCommand('insertHTML', false, mdToHtml(t, ph)); this.fromEd(); }
+      else this.insertAtCaret(mdInline(t, ph));
+    });
+    ed.addEventListener('keydown', e => {
+      if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && this.o.onSubmit) { e.preventDefault(); this.o.onSubmit(); }
+    });
+    const eg = this.q('.egrid');
+    eg.addEventListener('mousedown', e => e.preventDefault());
+    eg.addEventListener('click', e => {
+      const b = e.target.closest('button');
+      if (b) this.insertAtCaret(mdInline(`<${b.dataset.a === '1' ? 'a' : ''}:${b.dataset.n}:${b.dataset.id}>`));
+    });
+    this.q('.esearch').addEventListener('input', () => this.renderEmojis());
+    if (this.o.mentions) {
+      this.q('.tabs').addEventListener('click', e => {
+        const b = e.target.closest('button[data-t]');
+        if (!b) return;
+        this.tab = b.dataset.t; this.q('.asearch').value = '';
+        this.renderMentions();
+        if (this.tab === 'people') this.loadPeople();
+        this.q('.asearch').focus();
+      });
+      this.q('.asearch').addEventListener('input', () => {
+        this.renderMentions();
+        if (this.tab === 'people') { clearTimeout(this.timer); this.timer = setTimeout(() => this.loadPeople(), 250); }
+      });
+      const al = this.q('.alist');
+      al.addEventListener('mousedown', e => e.preventDefault());
+      al.addEventListener('click', e => {
+        const b = e.target.closest('button[data-tok]');
+        if (b) this.insertAtCaret(mdInline(b.dataset.tok) + '&nbsp;');
+      });
+    }
+  }
+
+  insertAtCaret(html) {   // inserts inline content at the caret without ever splitting the line
+    this.ed.focus();
+    const sel = getSelection(); sel.removeAllRanges();
+    let r = this.saved && this.ed.contains(this.saved.startContainer) ? this.saved : null;
+    if (!r) { r = document.createRange(); r.selectNodeContents(this.ed); r.collapse(false); }
+    r.deleteContents();
+    const tpl = document.createElement('template'); tpl.innerHTML = html;
+    const last = tpl.content.lastChild;
+    if (!last) return;
+    r.insertNode(tpl.content);
+    let tail = last;
+    if (last.nodeType === 1) { tail = document.createTextNode('\u200b'); last.after(tail); }   // keeps a caret spot after chips
+    const nr = document.createRange(); nr.setStart(tail, tail.nodeType === 3 ? tail.length : 0); nr.collapse(true);
+    sel.addRange(nr);
+    this.fromEd();
+  }
+
+  wrapSel(tag, cls) {
+    const sel = getSelection();
+    if (!sel.rangeCount || !this.ed.contains(sel.anchorNode)) return;
+    const r = sel.getRangeAt(0);
+    const base = r.commonAncestorContainer.nodeType === 1 ? r.commonAncestorContainer : r.commonAncestorContainer.parentElement;
+    const hit = base.closest(cls ? tag + '.' + cls : tag);
+    if (hit && this.ed.contains(hit)) { hit.replaceWith(...hit.childNodes); return; }
+    if (r.collapsed) return;
+    const el = document.createElement(tag);
+    if (cls) el.className = cls;
+    el.appendChild(r.extractContents());
+    r.insertNode(el);
+    const nr = document.createRange(); nr.selectNodeContents(el);
+    sel.removeAllRanges(); sel.addRange(nr);
+  }
+
+  fmtBlock(tag) {
+    const cur = (document.queryCommandValue('formatBlock') || '').toLowerCase();
+    document.execCommand('formatBlock', false, '<' + (cur === tag ? 'div' : tag) + '>');
+  }
+
+  run(c) {
+    const ex = (...a) => document.execCommand(...a);
+    switch (c) {
+      case 'bold': ex('bold'); break;
+      case 'italic': ex('italic'); break;
+      case 'underline': ex('underline'); break;
+      case 'strike': ex('strikeThrough'); break;
+      case 'spoiler': this.wrapSel('span', 'spoiler'); break;
+      case 'code': this.wrapSel('code'); break;
+      case 'codeblock': this.fmtBlock('pre'); break;
+      case 'quote': this.fmtBlock('blockquote'); break;
+      case 'heading': this.fmtBlock('h2'); break;
+      case 'list': ex('insertUnorderedList'); break;
+      case 'link': {
+        const collapsed = getSelection().isCollapsed;
+        let u = prompt('Link URL');
+        if (!u) return;
+        if (!/^https?:\/\//i.test(u)) u = 'https://' + u;
+        this.ed.focus();
+        if (collapsed) ex('insertHTML', false, '<a href="' + esc(u) + '">' + esc(u) + '</a>');
+        else ex('createLink', false, u);
+        break;
+      }
+      case 'emoji': {
+        const pop = this.q('.epop'); this.q('.apop').hidden = true; pop.hidden = !pop.hidden;
+        if (!pop.hidden) { this.renderEmojis(); this.q('.esearch').focus(); }
+        break;
+      }
+      case 'mention': {
+        const pop = this.q('.apop'); this.q('.epop').hidden = true; pop.hidden = !pop.hidden;
+        if (!pop.hidden) { this.renderMentions(); if (this.tab === 'people') this.loadPeople(); this.q('.asearch').focus(); }
+        break;
+      }
+    }
+  }
+
+  renderEmojis() {
+    const q = this.q('.esearch').value.trim().toLowerCase();
+    const list = (this.guild()?.emojis || []).filter(e => !q || e.name.toLowerCase().includes(q));
+    this.q('.egrid').innerHTML = list.length
+      ? list.map(e => `<button type="button" data-id="${e.id}" data-n="${esc(e.name)}" data-a="${e.animated ? 1 : 0}" title=":${esc(e.name)}:"><img src="https://cdn.discordapp.com/emojis/${e.id}.${e.animated ? 'gif' : 'webp'}?size=48" alt=""></button>`).join('')
+      : '<p>No custom emojis found for this server.</p>';
+  }
+
+  renderMentions() {
+    const q = this.q('.asearch').value.trim().toLowerCase();
+    this.host.querySelectorAll('.apop .tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === this.tab));
+    let html = '';
+    if (this.tab === 'roles') {
+      const items = [{ tok: '@everyone', name: 'everyone' }, { tok: '@here', name: 'here' }]
+        .concat((this.guild()?.mentionRoles || []).map(r => ({ tok: `<@&${r.id}>`, name: r.name, color: r.color, dim: !r.mentionable })))
+        .filter(r => !q || r.name.toLowerCase().includes(q));
+      html = items.map(r => `<button type="button" data-tok="${esc(r.tok)}" class="${r.dim ? 'dim' : ''}" title="${r.dim ? 'Not mentionable: the bot needs the Mention All Roles permission' : ''}"><span style="color:${esc(r.color || 'inherit')}">@${esc(r.name)}</span></button>`).join('');
+      if (!html) html = '<p>No matching roles.</p>';
+    } else {
+      html = this.people.map(m => `<button type="button" data-tok="${esc('<@' + m.id + '>')}">${m.avatar ? `<img src="${esc(m.avatar)}" alt="">` : ''}<span>${esc(m.name)}</span><small>${esc(m.user)}</small></button>`).join('');
+      if (!html) html = '<p>' + (this.peopleErr ? esc(this.peopleErr) : q ? 'No one found.' : 'Type a name to search this server.') + '</p>';
+    }
+    this.q('.alist').innerHTML = html;
+  }
+
+  async loadPeople() {
+    const id = ++this.req;
+    try {
+      const r = await fetch(`/api/members?guildId=${encodeURIComponent(this.guildId())}&q=${encodeURIComponent(this.q('.asearch').value.trim())}`);
+      const j = await r.json();
+      if (id !== this.req) return;
+      if (!r.ok) throw new Error(j.error || 'Search failed');
+      this.people = j; this.peopleErr = '';
+      j.forEach(m => memberCache.set(m.id, m));
+    } catch (e) { if (id !== this.req) return; this.people = []; this.peopleErr = 'Could not search people: ' + e.message; }
+    this.renderMentions();
+  }
 }
-function fmtBlock(tag) {
-  const cur = (document.queryCommandValue('formatBlock') || '').toLowerCase();
-  document.execCommand('formatBlock', false, '<' + (cur === tag ? 'div' : tag) + '>');
-}
-const cmds = {
-  bold: () => document.execCommand('bold'),
-  italic: () => document.execCommand('italic'),
-  underline: () => document.execCommand('underline'),
-  strike: () => document.execCommand('strikeThrough'),
-  spoiler: () => wrapSel('span', 'spoiler'),
-  code: () => wrapSel('code'),
-  codeblock: () => fmtBlock('pre'),
-  quote: () => fmtBlock('blockquote'),
-  heading: () => fmtBlock('h2'),
-  list: () => document.execCommand('insertUnorderedList'),
-  mention: () => {
-    const pop = $('#apop'); $('#epop').hidden = true; pop.hidden = !pop.hidden;
-    if (!pop.hidden) { renderMentions(); if (atTab === 'people') loadPeople(); $('#asearch').focus(); }
-  },
-  emoji: () => { const pop = $('#epop'); $('#apop').hidden = true; pop.hidden = !pop.hidden; if (!pop.hidden) { renderEmojis(); $('#esearch').focus(); } },
-  link: () => {
-    const collapsed = getSelection().isCollapsed;
-    let u = prompt('Link URL');
-    if (!u) return;
-    if (!/^https?:\/\//i.test(u)) u = 'https://' + u;
-    ed.focus();
-    if (collapsed) document.execCommand('insertHTML', false, '<a href="' + esc(u) + '">' + esc(u) + '</a>');
-    else document.execCommand('createLink', false, u);
-  },
-};
-let savedRange = null;
+
 document.addEventListener('selectionchange', () => {
   const sel = getSelection();
-  if (sel.rangeCount && ed.contains(sel.anchorNode)) savedRange = sel.getRangeAt(0).cloneRange();
-});
-function renderEmojis() {
-  const g = guilds.find(x => x.id === $('#g').value);
-  const q = $('#esearch').value.trim().toLowerCase();
-  const list = (g?.emojis || []).filter(e => !q || e.name.toLowerCase().includes(q));
-  $('#egrid').innerHTML = list.length
-    ? list.map(e => `<button type="button" data-id="${e.id}" data-n="${esc(e.name)}" data-a="${e.animated ? 1 : 0}" title=":${esc(e.name)}:"><img src="https://cdn.discordapp.com/emojis/${e.id}.${e.animated ? 'gif' : 'webp'}?size=48" alt=""></button>`).join('')
-    : '<p>No custom emojis found for this server.</p>';
-}
-function insertEmoji(id, name, animated) {
-  ed.focus();
-  const sel = getSelection(); sel.removeAllRanges();
-  if (savedRange) sel.addRange(savedRange);
-  else { const r = document.createRange(); r.selectNodeContents(ed); r.collapse(false); sel.addRange(r); }
-  document.execCommand('insertHTML', false, mdInline(`<${animated ? 'a' : ''}:${name}:${id}>`));
-  fromEd();
-}
-$('#egrid').addEventListener('mousedown', e => e.preventDefault());
-$('#egrid').addEventListener('click', e => {
-  const b = e.target.closest('button');
-  if (b) insertEmoji(b.dataset.id, b.dataset.n, b.dataset.a === '1');
-});
-$('#esearch').addEventListener('input', renderEmojis);
-document.addEventListener('click', e => {
-  if (!e.target.closest('#epop') && !e.target.closest('[data-c=emoji]')) $('#epop').hidden = true;
-});
-const memberCache = new Map();
-let atTab = 'roles', people = [], peopleErr = '', peopleReq = 0, peopleTimer = null;
-
-function insertAtCaret(html) {
-  ed.focus();
-  const sel = getSelection(); sel.removeAllRanges();
-  if (savedRange) sel.addRange(savedRange);
-  else { const r = document.createRange(); r.selectNodeContents(ed); r.collapse(false); sel.addRange(r); }
-  document.execCommand('insertHTML', false, html);
-  fromEd();
-}
-function renderMentions() {
-  const g = guilds.find(x => x.id === $('#g').value);
-  const q = $('#asearch').value.trim().toLowerCase();
-  document.querySelectorAll('#apop .tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === atTab));
-  let html = '';
-  if (atTab === 'roles') {
-    const items = [{ tok: '@everyone', name: 'everyone' }, { tok: '@here', name: 'here' }]
-      .concat((g?.mentionRoles || []).map(r => ({ tok: `<@&${r.id}>`, name: r.name, color: r.color, dim: !r.mentionable })))
-      .filter(r => !q || r.name.toLowerCase().includes(q));
-    html = items.map(r => `<button type="button" data-tok="${esc(r.tok)}" class="${r.dim ? 'dim' : ''}" title="${r.dim ? 'Not mentionable: the bot needs the Mention All Roles permission' : ''}"><span style="color:${esc(r.color || 'inherit')}">@${esc(r.name)}</span></button>`).join('');
-    if (!html) html = '<p>No matching roles.</p>';
-  } else {
-    html = people.map(m => `<button type="button" data-tok="${esc('<@' + m.id + '>')}">${m.avatar ? `<img src="${esc(m.avatar)}" alt="">` : ''}<span>${esc(m.name)}</span><small>${esc(m.user)}</small></button>`).join('');
-    if (!html) html = '<p>' + (peopleErr ? esc(peopleErr) : q ? 'No one found.' : 'Type a name to search this server.') + '</p>';
-  }
-  $('#alist').innerHTML = html;
-}
-async function loadPeople() {
-  const id = ++peopleReq;
-  try {
-    const r = await fetch(`/api/members?guildId=${encodeURIComponent($('#g').value)}&q=${encodeURIComponent($('#asearch').value.trim())}`);
-    const j = await r.json();
-    if (id !== peopleReq) return;
-    if (!r.ok) throw new Error(j.error || 'Search failed');
-    people = j; peopleErr = '';
-    j.forEach(m => memberCache.set(m.id, m));
-  } catch (e) { if (id !== peopleReq) return; people = []; peopleErr = 'Could not search people: ' + e.message; }
-  renderMentions();
-}
-function onGuildChange() {
-  people = []; peopleErr = ''; peopleReq++;
-  renderMentions();
-  if (atTab === 'people' && !$('#apop').hidden) loadPeople();
-}
-function gateMentions() {
-  const on = $('#mn').checked, b = $('#atBtn');
-  b.disabled = !on;
-  b.title = on ? 'Mention a role or person' : 'Tick "Allow mentions" first';
-  if (!on) $('#apop').hidden = true;
-  cnt();
-}
-$('#apop .tabs').addEventListener('click', e => {
-  const b = e.target.closest('button[data-t]');
-  if (!b) return;
-  atTab = b.dataset.t; $('#asearch').value = '';
-  renderMentions();
-  if (atTab === 'people') loadPeople();
-  $('#asearch').focus();
-});
-$('#asearch').addEventListener('input', () => {
-  renderMentions();
-  if (atTab === 'people') { clearTimeout(peopleTimer); peopleTimer = setTimeout(loadPeople, 250); }
-});
-$('#alist').addEventListener('mousedown', e => e.preventDefault());
-$('#alist').addEventListener('click', e => {
-  const b = e.target.closest('button[data-tok]');
-  if (b) insertAtCaret(mdInline(b.dataset.tok) + '&nbsp;');
+  if (!sel.rangeCount || !sel.anchorNode) return;
+  const el = sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement;
+  const ed = el?.closest('.ed[contenteditable]');
+  if (ed?.rte) ed.rte.saved = sel.getRangeAt(0).cloneRange();
 });
 document.addEventListener('click', e => {
-  if (!e.target.closest('#apop') && !e.target.closest('[data-c=mention]')) $('#apop').hidden = true;
+  document.querySelectorAll('.rte .pop:not([hidden])').forEach(p => {
+    if (p.contains(e.target)) return;
+    const btn = e.target.closest('[data-c=emoji],[data-c=mention]');
+    if (btn && btn.closest('.rte') === p.closest('.rte')) return;
+    p.hidden = true;
+  });
 });
-$('#mn').addEventListener('change', gateMentions);
 
-function sampleFill(t) {
-  const g = guilds.find(x => x.id === $('#g').value);
-  const v = { user: '<@0>', username: 'NewMember', displayname: 'NewMember', server: g?.name || 'Your Server', memberCount: '128', memberCountOrdinal: '128th', boostCount: '14', boostTier: '2' };
-  return t.replace(/\{(\w+)\}/g, (m, k) => v[k] ?? m);
+/* every <div class="rte-host" data-vars='[...]'><textarea ...></textarea></div> in a form becomes an editor */
+function initEditors(root = document) {
+  root.querySelectorAll('.rte-host:not(.rte)').forEach(h => {
+    let vars = [];
+    try { vars = JSON.parse(h.dataset.vars || '[]'); } catch {}
+    new RichEditor(h, { variables: vars, compact: true, placeholder: h.querySelector('textarea')?.placeholder });
+  });
 }
-function refreshPreviews(root = document) {
-  memberCache.set('0', { name: 'NewMember' });
-  root.querySelectorAll('.mdsrc').forEach(t => { t.nextElementSibling.innerHTML = mdToHtml(sampleFill(t.value)); });
-}
-document.addEventListener('input', e => { if (e.target.classList?.contains('mdsrc')) refreshPreviews(e.target.parentElement); });
-$('#tools').addEventListener('mousedown', e => e.preventDefault());
-$('#tools').addEventListener('click', e => {
-  const b = e.target.closest('button[data-c]');
-  if (!b) return;
-  ed.focus(); cmds[b.dataset.c](); fromEd();
+function refreshEditors() { document.querySelectorAll('.rte').forEach(h => h._rte?.refresh()); }
+
+/* the "Send a message" card uses the same editor */
+const sendEd = new RichEditor($('#sendEditor'), {
+  placeholder: 'Type your message… (Ctrl+Enter to send)',
+  mentions: () => $('#mn').checked,
+  onSubmit: () => $('#sendBtn').click(),
 });
-ed.addEventListener('focus', () => {
-  document.execCommand('styleWithCSS', false, false);
-  document.execCommand('defaultParagraphSeparator', false, 'div');
-});
-ed.addEventListener('input', fromEd);
-$('#m').addEventListener('input', toEd);
-ed.addEventListener('paste', e => {
-  e.preventDefault();
-  const t = (e.clipboardData || window.clipboardData).getData('text/plain');
-  const multi = t.includes('\n') || /^(#{1,3} |> |[-*] |```)/.test(t);
-  document.execCommand('insertHTML', false, multi ? mdToHtml(t) : mdInline(t));
-  fromEd();
-});
-ed.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); $('#sendBtn').click(); } });
+$('#mn').addEventListener('change', () => sendEd.gate());
 
 /* masonry: every card spans as many 8px rows as its height needs, so columns fill evenly at any width */
 function layoutGrid() {
@@ -543,7 +623,6 @@ const cardObserver = new ResizeObserver(layoutGrid);
 function observeCards() { document.querySelectorAll('.grid .card').forEach(c => cardObserver.observe(c)); layoutGrid(); }
 observeCards();
 document.querySelector('.grid').classList.add('masonry');
-gateMentions();
 async function load() { try { render(await (await fetch('/api/state')).json()); } catch {} }
 setTimeout(loadGuilds, 1500); setInterval(loadGuilds, 30000);
 load(); setInterval(load, 5000);
