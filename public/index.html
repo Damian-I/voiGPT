@@ -58,6 +58,15 @@ button.tb.on{background:var(--ac);color:#fff;border-color:var(--ac)}
 .vars{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-bottom:8px;font-size:12px;color:var(--mut)}
 button.tb.var{font-size:12px;padding:2px 7px}
 .mention.ph{background:rgba(88,101,242,.1);border:1px dashed var(--ac)}
+.dpv:not(:empty){margin-top:10px}
+.dlabel{font-size:12px;color:var(--mut);margin-bottom:4px}
+.dpv .dm{padding:2px 0 4px;word-break:break-word}
+.dembed{border-left:4px solid #4e5058;background:rgba(127,127,127,.12);border-radius:4px;padding:8px 12px 10px;margin-top:4px;max-width:420px}
+.dembed .dt{font-weight:600;margin-bottom:4px}
+.dembed .dd{word-break:break-word}
+.dimg{display:block;max-width:100%;max-height:260px;border-radius:6px;margin-top:8px}
+.dimg.avatar{padding:30px 0;text-align:center;font-size:12px;color:var(--mut);background:rgba(127,127,127,.15)}
+.alist .cat{font-size:11px;color:var(--mut);text-transform:uppercase;margin:6px 8px 2px}
 .pop{border:1px solid var(--bd);border-radius:8px;background:var(--card);padding:8px;margin-bottom:8px}
 .pop[hidden]{display:none}
 .egrid{display:grid;grid-template-columns:repeat(auto-fill,34px);gap:2px;max-height:170px;overflow:auto;margin-top:6px}
@@ -114,8 +123,9 @@ function field(f, v, attr = 'data-k') {
 
 function fieldBase(f, v, attr) {
   if (f.type === 'heading') return `<h3 class="sec">${esc(f.label)}</h3>`;
+  if (f.type === 'preview') return `<div class="dpv" data-map="${esc(JSON.stringify(f.map))}" data-vars="${esc(JSON.stringify(f.variables || []))}"></div>`;
   const a = `${attr}="${f.key}"`;
-  if (f.type === 'markdown') return `<label>${esc(f.label)}</label><div class="rte-host" data-vars="${esc(JSON.stringify(f.variables || []))}"><textarea ${a} class="rte-src" placeholder="${esc(f.placeholder || '')}">${esc(v)}</textarea></div>`;
+  if (f.type === 'markdown') return `<label>${esc(f.label)}</label><div class="rte-host" data-channels="${f.channels ? 1 : 0}" data-vars="${esc(JSON.stringify(f.variables || []))}"><textarea ${a} class="rte-src" placeholder="${esc(f.placeholder || '')}">${esc(v)}</textarea></div>`;
   if (f.type === 'boolean') return `<label class="chk"><input type="checkbox" ${a} ${v ? 'checked' : ''}> ${esc(f.label)}</label>`;
   if (f.type === 'channel' || f.type === 'role') return `<label>${esc(f.label)}</label><select ${a}>${grouped(f.type, v)}</select>`;
   if (f.type === 'select') return `<label>${esc(f.label)}</label><select ${a}>${f.options.map(o => `<option ${o === v ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
@@ -146,6 +156,7 @@ function render(state) {
     </div>`;
   }).join('');
   initEditors($('#mods'));
+  refreshPreviews();
   observeCards();
 }
 
@@ -160,6 +171,7 @@ document.addEventListener('click', async e => {
     const f = mods.find(m => m.id === card.dataset.id).schema.find(x => x.key === b.dataset.add);
     card.querySelector(`[data-list="${f.key}"]`).insertAdjacentHTML('beforeend', rowHtml(f));
     initEditors(card);
+    refreshPreviews();
     return;
   }
   if (b.classList.contains('act')) {
@@ -194,6 +206,7 @@ function fillChannels() {
   if ($('#g').value) store.set('sendGuild', $('#g').value);
   if ($('#c').value) store.set('sendChannel', $('#c').value);
   refreshEditors();
+  refreshPreviews();
 }
 async function loadGuilds() {
   try {
@@ -235,6 +248,8 @@ function mdInline(s, ph) {
   s = s.replace(/https?:\/\/[^\s<>*|]+/g, u => keep('<a href="' + esc(u) + '">' + esc(u) + '</a>'));
   const roleOf = id => { for (const g of guilds) { const r = (g.mentionRoles || []).find(x => x.id === id); if (r) return r; } return null; };
   const pill = (raw, label, color) => keep('<span class="mention" contenteditable="false" data-e="' + esc(raw) + '"' + (color ? ' style="color:' + esc(color) + '"' : '') + '>' + esc(label) + '</span>');
+  const chanOf = id => { for (const g of guilds) { const c = (g.mentionChannels || []).find(x => x.id === id); if (c) return c; } return null; };
+  s = s.replace(/<#(\d+)>/g, (raw, id) => pill(raw, '#' + (chanOf(id)?.name || 'unknown-channel')));
   s = s.replace(/<@&(\d+)>/g, (raw, id) => { const r = roleOf(id); return pill(raw, '@' + (r ? r.name : 'unknown-role'), r?.color); });
   s = s.replace(/<@!?(\d+)>/g, (raw, id) => pill(raw, '@' + (memberCache.get(id)?.name || 'unknown-user')));
   s = s.replace(/(^|[^\w])@(everyone|here)(?!\w)/g, (_, pre, w) => pre + pill('@' + w, '@' + w));
@@ -358,10 +373,11 @@ class RichEditor {
     this.src.classList.add('rte-src'); this.src.remove();
     host.classList.add('rte'); if (o.compact) host.classList.add('compact');
     host.innerHTML = `
-      <div class="tools">${RTE_BTNS.map(([c, l, t]) => `<button type="button" class="tb" data-c="${c}" title="${t}">${l}</button>`).join('')}${o.mentions ? '<button type="button" class="tb" data-c="mention" title="Mention a role or person">@</button>' : ''}</div>
+      <div class="tools">${RTE_BTNS.map(([c, l, t]) => `<button type="button" class="tb" data-c="${c}" title="${t}">${l}</button>`).join('')}${o.mentions ? '<button type="button" class="tb" data-c="mention" title="Mention a role or person">@</button>' : ''}${o.channels ? '<button type="button" class="tb" data-c="channel" title="Link a channel">#</button>' : ''}</div>
       ${this.vars.length ? `<div class="vars"><span>Insert:</span>${this.vars.map(v => `<button type="button" class="tb var" data-v="${esc(v.key)}" title="{${esc(v.key)}}">${esc(v.label)}</button>`).join('')}</div>` : ''}
       <div class="pop epop" hidden><input class="esearch" placeholder="Search this server's emojis"><div class="egrid"></div></div>
       <div class="pop apop" hidden><div class="tabs"><button type="button" class="tb on" data-t="roles">Roles</button><button type="button" class="tb" data-t="people">People</button></div><input class="asearch" placeholder="Search…"><div class="alist"></div></div>
+      <div class="pop cpop" hidden><input class="csearch" placeholder="Search channels"><div class="alist clist"></div></div>
       <div class="pvhead" hidden></div>
       <div class="ed" contenteditable="true" spellcheck="true" data-ph="${esc(o.placeholder || 'Type a message…')}"></div>
       <div class="cnt"><span class="n">0</span>/2000</div>
@@ -383,7 +399,7 @@ class RichEditor {
   guild() { return guilds.find(g => g.id === this.guildId()); }
   phMap() { return this.vars.length ? Object.fromEntries(this.vars.map(v => [v.key, v.sample === '$server' ? (this.guild()?.name || 'Your Server') : v.sample])) : null; }
   toEd() { this.ed.innerHTML = mdToHtml(this.src.value, this.phMap()); this.count(); }
-  fromEd() { this.src.value = htmlToMd(this.ed); this.count(); this.o.onChange?.(this.src.value); }
+  fromEd() { this.src.value = htmlToMd(this.ed); this.count(); this.o.onChange?.(this.src.value); this.host.dispatchEvent(new Event('rte-change', { bubbles: true })); }
 
   count() {
     const v = this.src.value, n = v.length, el = this.q('.n');
@@ -403,6 +419,7 @@ class RichEditor {
   refresh() {   // called when the server list/selection changes
     this.people = []; this.peopleErr = ''; this.req++;
     if (!this.q('.epop').hidden) this.renderEmojis();
+    if (!this.q('.cpop').hidden) this.renderChannels();
     if (this.o.mentions && !this.q('.apop').hidden) { this.renderMentions(); if (this.tab === 'people') this.loadPeople(); }
     const name = this.guild()?.name || '';
     if (this.vars.length && name !== this.lastGuild) { this.lastGuild = name; this.toEd(); }
@@ -444,6 +461,15 @@ class RichEditor {
       if (b) this.insertAtCaret(mdInline(`<${b.dataset.a === '1' ? 'a' : ''}:${b.dataset.n}:${b.dataset.id}>`));
     });
     this.q('.esearch').addEventListener('input', () => this.renderEmojis());
+    if (this.o.channels) {
+      this.q('.csearch').addEventListener('input', () => this.renderChannels());
+      const cl = this.q('.clist');
+      cl.addEventListener('mousedown', e => e.preventDefault());
+      cl.addEventListener('click', e => {
+        const b = e.target.closest('button[data-tok]');
+        if (b) this.insertAtCaret(mdInline(b.dataset.tok));
+      });
+    }
     if (this.o.mentions) {
       this.q('.tabs').addEventListener('click', e => {
         const b = e.target.closest('button[data-t]');
@@ -528,16 +554,32 @@ class RichEditor {
         break;
       }
       case 'emoji': {
-        const pop = this.q('.epop'); this.q('.apop').hidden = true; pop.hidden = !pop.hidden;
+        const pop = this.q('.epop'); this.q('.apop').hidden = true; this.q('.cpop').hidden = true; pop.hidden = !pop.hidden;
         if (!pop.hidden) { this.renderEmojis(); this.q('.esearch').focus(); }
         break;
       }
+      case 'channel': {
+        const pop = this.q('.cpop'); this.q('.epop').hidden = true; this.q('.apop').hidden = true; pop.hidden = !pop.hidden;
+        if (!pop.hidden) { this.renderChannels(); this.q('.csearch').focus(); }
+        break;
+      }
       case 'mention': {
-        const pop = this.q('.apop'); this.q('.epop').hidden = true; pop.hidden = !pop.hidden;
+        const pop = this.q('.apop'); this.q('.epop').hidden = true; this.q('.cpop').hidden = true; pop.hidden = !pop.hidden;
         if (!pop.hidden) { this.renderMentions(); if (this.tab === 'people') this.loadPeople(); this.q('.asearch').focus(); }
         break;
       }
     }
+  }
+
+  renderChannels() {
+    const q = this.q('.csearch').value.trim().toLowerCase();
+    const list = (this.guild()?.mentionChannels || []).filter(c => !q || c.name.toLowerCase().includes(q));
+    let last = null, html = '';
+    for (const c of list) {
+      if (c.category !== last) { last = c.category; html += `<small class="cat">${esc(c.category || 'No category')}</small>`; }
+      html += `<button type="button" data-tok="${esc('<#' + c.id + '>')}">#${esc(c.name)}</button>`;
+    }
+    this.q('.clist').innerHTML = html || '<p>No channels found.</p>';
   }
 
   renderEmojis() {
@@ -589,7 +631,7 @@ document.addEventListener('selectionchange', () => {
 document.addEventListener('click', e => {
   document.querySelectorAll('.rte .pop:not([hidden])').forEach(p => {
     if (p.contains(e.target)) return;
-    const btn = e.target.closest('[data-c=emoji],[data-c=mention]');
+    const btn = e.target.closest('[data-c=emoji],[data-c=mention],[data-c=channel]');
     if (btn && btn.closest('.rte') === p.closest('.rte')) return;
     p.hidden = true;
   });
@@ -600,13 +642,40 @@ function initEditors(root = document) {
   root.querySelectorAll('.rte-host:not(.rte)').forEach(h => {
     let vars = [];
     try { vars = JSON.parse(h.dataset.vars || '[]'); } catch {}
-    new RichEditor(h, { variables: vars, compact: true, placeholder: h.querySelector('textarea')?.placeholder });
+    new RichEditor(h, { variables: vars, channels: h.dataset.channels === '1', compact: true, placeholder: h.querySelector('textarea')?.placeholder });
   });
 }
+function updateDpv(row) {
+  const el = row.querySelector('.dpv');
+  if (!el) return;
+  const map = JSON.parse(el.dataset.map), vars = JSON.parse(el.dataset.vars || '[]');
+  const guildName = (guilds.find(g => g.id === ($('#g').value || guilds[0]?.id)))?.name || 'Your Server';
+  const ph = Object.fromEntries(vars.map(v => [v.key, v.sample === '$server' ? guildName : v.sample]));
+  const get = k => row.querySelector(`[data-sub="${map[k]}"]`)?.value || '';
+  const sub = t => t.replace(/\{(\w+)\}/g, (m, k) => k in ph ? String(ph[k]).replace(/^@/, '') : m);
+  const content = get('content'), title = get('title'), desc = get('description'), img = get('image').trim();
+  const color = row.closest('.card')?.querySelector('[data-k=embedColor]')?.value || '';
+  let html = '';
+  memberCache.set('0', { name: 'NewMember' });
+  const fillSample = t => t.replace(/\{(\w+)\}/g, (m, k) => k === 'user' ? '<@0>' : k in ph ? ph[k] : m);
+  if (content.trim()) html += `<div class="dm">${mdToHtml(fillSample(content))}</div>`;
+  if (title || desc || img) {
+    const c = /^#?[0-9a-f]{6}$/i.test(color) ? '#' + color.replace('#', '') : '';
+    const pic = !img ? '' : /\{avatar\}/.test(img) ? '<div class="dimg avatar">their avatar</div>'
+      : /^https?:\/\/\S+$/i.test(img) ? `<img class="dimg" src="${esc(img)}" alt="">` : '<div class="dimg avatar">not a valid link</div>';
+    html += `<div class="dembed"${c ? ` style="border-left-color:${c}"` : ''}>${title ? `<div class="dt">${esc(sub(title))}</div>` : ''}${desc ? `<div class="dd">${mdToHtml(fillSample(desc))}</div>` : ''}${pic}</div>`;
+  }
+  el.innerHTML = html ? '<div class="dlabel">Preview</div>' + html : '';
+}
+function refreshPreviews() { document.querySelectorAll('.lrow').forEach(updateDpv); }
+document.addEventListener('input', e => { const row = e.target.closest?.('.lrow'); if (row) updateDpv(row); });
+document.addEventListener('rte-change', e => { const row = e.target.closest?.('.lrow'); if (row) updateDpv(row); });
+document.addEventListener('input', e => { if (e.target.dataset?.k === 'embedColor') refreshPreviews(); });
 function refreshEditors() { document.querySelectorAll('.rte').forEach(h => h._rte?.refresh()); }
 
 /* the "Send a message" card uses the same editor */
 const sendEd = new RichEditor($('#sendEditor'), {
+  channels: true,
   placeholder: 'Type your message… (Ctrl+Enter to send)',
   mentions: () => $('#mn').checked,
   onSubmit: () => $('#sendBtn').click(),

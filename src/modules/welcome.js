@@ -10,46 +10,65 @@ const recentBoost = new Map();   // dedupe: boost system message + member update
 const escMd = s => String(s ?? '').replace(/([\\*_~`|>])/g, '\\$1');
 const ordinal = n => { const s = ['th', 'st', 'nd', 'rd'], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); };
 
-function fill(tpl, user, guild, member) {
+// raw = true for embed titles and image links, where markdown escaping would show as stray backslashes
+function fill(tpl, user, guild, member, raw = false) {
+  const e = raw ? s => String(s ?? '') : escMd;
   const vars = {
     user: `<@${user.id}>`,
-    username: escMd(user.username),
-    displayname: escMd(member?.displayName ?? user.username),
-    server: escMd(guild.name),
+    username: e(user.username),
+    displayname: e(member?.displayName ?? user.username),
+    server: e(guild.name),
     memberCount: guild.memberCount,
     memberCountOrdinal: ordinal(guild.memberCount),
     boostCount: guild.premiumSubscriptionCount ?? 0,
     boostTier: Number(guild.premiumTier) || 0,
+    avatar: user.displayAvatarURL({ size: 512, extension: 'png' }),
   };
   return tpl.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m));
 }
 
-function pick(kind, texts) {
+function pick(kind, rows) {
   if (ctx.config.pickMode === 'In order') {
-    turn[kind] = ((turn[kind] ?? -1) + 1) % texts.length;
-    return texts[turn[kind]];
+    turn[kind] = ((turn[kind] ?? -1) + 1) % rows.length;
+    return rows[turn[kind]];
   }
-  return texts[Math.floor(Math.random() * texts.length)];
+  return rows[Math.floor(Math.random() * rows.length)];
 }
 
+// Each greeting is a message (optional) plus an embed (optional: title, text, image/GIF).
 async function greet(kind, guild, user, member, force = false) {
   const c = ctx?.config;
   if (!c || (!force && !c[kind + 'Enabled'])) return;
   const ch = guild.channels.cache.get(c[kind + 'ChannelId']);
   if (!ch?.isTextBased()) return;
-  const texts = (Array.isArray(c[kind + 'Messages']) ? c[kind + 'Messages'] : [])
-    .map(m => String(m?.text ?? '').trim()).filter(Boolean);
-  if (!texts.length) return;
+  const rows = (Array.isArray(c[kind + 'Messages']) ? c[kind + 'Messages'] : [])
+    .map(r => ({
+      text: String(r?.text ?? '').trim(), title: String(r?.embedTitle ?? '').trim(),
+      desc: String(r?.embedDesc ?? '').trim(), image: String(r?.embedImage ?? '').trim(),
+    }))
+    .filter(r => r.text || r.title || r.desc || r.image);
+  if (!rows.length) return;
 
-  const text = fill(pick(kind, texts), user, guild, member);
+  const row = pick(kind, rows);
   const allowedMentions = { parse: [], users: kind === 'leave' ? [] : [user.id] }; // only ever ping the person themself
-  if (c.style === 'Embed') {
-    const color = /^#?[0-9a-f]{6}$/i.test(c.embedColor || '') ? parseInt(c.embedColor.replace('#', ''), 16) : 0x5865f2;
-    const embed = new EmbedBuilder().setColor(color).setDescription(text.slice(0, 4096)).setThumbnail(user.displayAvatarURL({ size: 128 }));
-    await ch.send({ content: kind === 'leave' ? undefined : `<@${user.id}>`, embeds: [embed], allowedMentions });
-  } else {
-    await ch.send({ content: text.slice(0, 2000), allowedMentions });
+  const payload = { allowedMentions };
+  const content = fill(row.text, user, guild, member).trim().slice(0, 2000);
+  if (content) payload.content = content;
+
+  const title = fill(row.title, user, guild, member, true).slice(0, 256);
+  const desc = fill(row.desc, user, guild, member).slice(0, 4096);
+  const image = fill(row.image, user, guild, member, true);
+  const validImage = /^https?:\/\/\S+$/i.test(image);
+  if (title || desc || validImage) {
+    const embed = new EmbedBuilder();
+    if (/^#?[0-9a-f]{6}$/i.test(c.embedColor || '')) embed.setColor(parseInt(c.embedColor.replace('#', ''), 16));
+    if (title) embed.setTitle(title);
+    if (desc) embed.setDescription(desc);
+    if (validImage) embed.setImage(image);
+    payload.embeds = [embed];
   }
+  if (!payload.content && !payload.embeds) return;
+  await ch.send(payload);
 }
 
 function boost(guild, user) {
@@ -101,7 +120,14 @@ const VARS = [
   { key: 'boostCount', label: 'Boosts', sample: '14' },
   { key: 'boostTier', label: 'Boost tier', sample: '2' },
 ];
-const LIST_HELP = 'Click an Insert button to add a placeholder. The editor shows sample values, and "User" pings the person.';
+const LIST_HELP = 'Each greeting is a message plus an optional embed (title, text, picture/GIF). Use the Insert buttons for placeholders and the # button to link a channel. One greeting is picked each time.';
+const GREETING_FIELDS = [
+  { key: 'text', label: 'Message (above the embed)', type: 'markdown', variables: VARS, channels: true, placeholder: '{user} just joined **{server}**' },
+  { key: 'embedTitle', label: 'Embed title (optional)', type: 'text', placeholder: 'welcome in ♡' },
+  { key: 'embedDesc', label: 'Embed text (optional)', type: 'markdown', variables: VARS, channels: true, placeholder: 'read the rules for access' },
+  { key: 'embedImage', label: 'Embed picture or GIF link (optional; {avatar} = their own avatar)', type: 'text', placeholder: 'https://…' },
+  { type: 'preview', variables: VARS, map: { content: 'text', title: 'embedTitle', description: 'embedDesc', image: 'embedImage' } },
+];
 
 export default {
   id: 'welcome',
@@ -117,7 +143,7 @@ export default {
         { text: 'Welcome to **{server}**, {user}! You are member {memberCountOrdinal}. 🎉' },
         { text: '{user} just landed. Say hi!' },
       ],
-      fields: [{ key: 'text', label: 'Greeting', type: 'markdown', variables: VARS, placeholder: 'Welcome {user} to {server}!' }],
+      fields: GREETING_FIELDS,
     },
     { key: 'joinAutoRole', label: 'Role to give on join (optional)', type: 'role' },
     { key: 'joinWaitScreening', label: 'Wait until they accept the server rules before greeting', type: 'boolean', default: false },
@@ -131,7 +157,7 @@ export default {
     {
       key: 'leaveMessages', label: 'Messages', type: 'list', help: LIST_HELP,
       default: [{ text: '**{username}** has left the server.' }],
-      fields: [{ key: 'text', label: 'Message', type: 'markdown', variables: VARS, placeholder: '{username} left.' }],
+      fields: GREETING_FIELDS,
     },
 
     { type: 'heading', label: 'Boost messages' },
@@ -140,12 +166,11 @@ export default {
     {
       key: 'boostMessages', label: 'Messages', type: 'list', help: LIST_HELP,
       default: [{ text: '💜 {user} just boosted **{server}**! We now have {boostCount} boosts.' }],
-      fields: [{ key: 'text', label: 'Message', type: 'markdown', variables: VARS, placeholder: '{user} boosted the server!' }],
+      fields: GREETING_FIELDS,
     },
 
     { type: 'heading', label: 'Style' },
-    { key: 'style', label: 'Send as', type: 'select', options: ['Message', 'Embed'], default: 'Message' },
-    { key: 'embedColor', label: 'Embed colour (hex)', type: 'text', default: '#5865f2' },
+    { key: 'embedColor', label: 'Embed colour (hex, blank = Discord\'s default grey)', type: 'text', default: '' },
     { key: 'pickMode', label: 'Choosing between greetings', type: 'select', options: ['Random', 'In order'], default: 'Random' },
   ],
   actions: [

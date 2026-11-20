@@ -52,7 +52,7 @@ export function startWeb(client, manager, port) {
       if (f.type === 'number') v = Number(v);
       if (f.type === 'list') {
         v = (Array.isArray(v) ? v : []).slice(0, 100)
-          .map(row => Object.fromEntries(f.fields.map(sf => [sf.key, String(row?.[sf.key] ?? '')])));
+          .map(row => Object.fromEntries(f.fields.filter(sf => sf.key).map(sf => [sf.key, String(row?.[sf.key] ?? '')])));
       }
       next[f.key] = v ?? f.default ?? (f.type === 'list' ? [] : '');
     }
@@ -84,7 +84,11 @@ export function startWeb(client, manager, port) {
         .filter(r => r.id !== g.id)
         .sort((a, b) => b.position - a.position)
         .map(r => ({ id: r.id, name: r.name, color: r.color ? r.hexColor : '', mentionable: r.mentionable }));
-      out.push({ id: g.id, name: g.name, channels, roles, emojis, mentionRoles });
+      const mentionChannels = [...chans.values()]
+        .filter(c => c && [ChannelType.GuildText, ChannelType.GuildAnnouncement, ChannelType.GuildVoice, ChannelType.GuildStageVoice, ChannelType.GuildForum].includes(c.type))
+        .sort((a, b) => { const [ap, ar] = rank(a), [bp, br] = rank(b); return ap - bp || ar - br; })
+        .map(c => ({ id: c.id, name: c.name, category: cats.get(c.parentId)?.name ?? '' }));
+      out.push({ id: g.id, name: g.name, channels, roles, emojis, mentionRoles, mentionChannels });
     }
     res.json(out);
   });
