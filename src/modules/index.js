@@ -2,5 +2,7 @@
 import twitchLive from './twitchLive.js';
 import starboard from './starboard.js';
 import reactionRoles from './reactionRoles.js';
-import welcome from './welcome.js';
-export const modules = [twitchLive, starboard, reactionRoles, welcome];
+import memberJoin from './memberJoin.js';
+import memberLeave from './memberLeave.js';
+import serverBoost from './serverBoost.js';
+export const modules = [twitchLive, starboard, reactionRoles, memberJoin, memberLeave, serverBoost];

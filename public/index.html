@@ -184,9 +184,11 @@ document.addEventListener('click', async e => {
   }
   if (b.classList.contains('act')) {
     const out = card.querySelector('.amsg'); out.className = 'amsg'; out.textContent = 'Sending…';
-    const r = await fetch(`/api/modules/${card.dataset.id}/actions/${b.dataset.a}`, { method: 'POST' });
-    const j = await r.json().catch(() => ({}));
-    out.className = 'amsg ' + (r.ok ? 'ok' : 'err'); out.textContent = r.ok ? j.message : (j.error || 'Failed');
+    try {
+      const r = await fetch(`/api/modules/${card.dataset.id}/actions/${b.dataset.a}`, { method: 'POST' });
+      const j = await r.json().catch(() => ({}));
+      out.className = 'amsg ' + (r.ok ? 'ok' : 'err'); out.textContent = r.ok ? j.message : (j.error || 'Failed');
+    } catch (e) { out.className = 'amsg err'; out.textContent = 'Could not reach the bot: ' + e.message; }
     return;
   }
   if (!b.classList.contains('save')) return;
