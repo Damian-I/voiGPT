@@ -45,6 +45,7 @@ async function greet(kind, guild, user, member, force = false) {
     .map(r => ({
       text: String(r?.text ?? '').trim(), title: String(r?.embedTitle ?? '').trim(),
       desc: String(r?.embedDesc ?? '').trim(), image: String(r?.embedImage ?? '').trim(),
+      color: String(r?.embedColor ?? '').trim(),
     }))
     .filter(r => r.text || r.title || r.desc || r.image);
   if (!rows.length) return;
@@ -61,7 +62,8 @@ async function greet(kind, guild, user, member, force = false) {
   const validImage = /^https?:\/\/\S+$/i.test(image);
   if (title || desc || validImage) {
     const embed = new EmbedBuilder();
-    if (/^#?[0-9a-f]{6}$/i.test(c.embedColor || '')) embed.setColor(parseInt(c.embedColor.replace('#', ''), 16));
+    const hex = [row.color, c.embedColor].find(x => /^#?[0-9a-f]{6}$/i.test(x || ''));   // this greeting's colour, else the default
+    if (hex) embed.setColor(parseInt(hex.replace('#', ''), 16));
     if (title) embed.setTitle(title);
     if (desc) embed.setDescription(desc);
     if (validImage) embed.setImage(image);
@@ -126,7 +128,8 @@ const GREETING_FIELDS = [
   { key: 'embedTitle', label: 'Embed title (optional)', type: 'text', placeholder: 'welcome in ♡' },
   { key: 'embedDesc', label: 'Embed text (optional)', type: 'markdown', variables: VARS, channels: true, placeholder: 'read the rules for access' },
   { key: 'embedImage', label: 'Embed picture or GIF link (optional; {avatar} = their own avatar)', type: 'text', placeholder: 'https://…' },
-  { type: 'preview', variables: VARS, map: { content: 'text', title: 'embedTitle', description: 'embedDesc', image: 'embedImage' } },
+  { key: 'embedColor', label: 'Embed colour (optional, blank = the default below)', type: 'color' },
+  { type: 'preview', variables: VARS, map: { content: 'text', title: 'embedTitle', description: 'embedDesc', image: 'embedImage', color: 'embedColor' } },
 ];
 
 export default {
@@ -170,7 +173,7 @@ export default {
     },
 
     { type: 'heading', label: 'Style' },
-    { key: 'embedColor', label: 'Embed colour (hex, blank = Discord\'s default grey)', type: 'text', default: '' },
+    { key: 'embedColor', label: 'Default embed colour (blank = Discord\'s grey)', type: 'color', default: '' },
     { key: 'pickMode', label: 'Choosing between greetings', type: 'select', options: ['Random', 'In order'], default: 'Random' },
   ],
   actions: [

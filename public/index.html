@@ -58,6 +58,10 @@ button.tb.on{background:var(--ac);color:#fff;border-color:var(--ac)}
 .vars{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-bottom:8px;font-size:12px;color:var(--mut)}
 button.tb.var{font-size:12px;padding:2px 7px}
 .mention.ph{background:rgba(88,101,242,.1);border:1px dashed var(--ac)}
+.colorfield{display:flex;gap:6px;align-items:center}
+.colorfield .cpick{width:44px;height:34px;padding:2px;flex:none;cursor:pointer}
+.colorfield .chex{flex:1;min-width:0}
+button.cclear{margin:0;padding:5px 10px;font-size:13px;background:transparent;color:var(--fg);border:1px solid var(--bd)}
 .dpv:not(:empty){margin-top:10px}
 .dlabel{font-size:12px;color:var(--mut);margin-bottom:4px}
 .dpv .dm{padding:2px 0 4px;word-break:break-word}
@@ -125,6 +129,10 @@ function fieldBase(f, v, attr) {
   if (f.type === 'heading') return `<h3 class="sec">${esc(f.label)}</h3>`;
   if (f.type === 'preview') return `<div class="dpv" data-map="${esc(JSON.stringify(f.map))}" data-vars="${esc(JSON.stringify(f.variables || []))}"></div>`;
   const a = `${attr}="${f.key}"`;
+  if (f.type === 'color') {
+    const ok = /^#[0-9a-f]{6}$/i.test(v || '');
+    return `<label>${esc(f.label)}</label><div class="colorfield"><input type="color" class="cpick" value="${ok ? esc(v) : '#4e5058'}"><input type="text" ${a} class="chex" value="${esc(v)}" placeholder="#rrggbb"><button type="button" class="cclear">Default</button></div>`;
+  }
   if (f.type === 'markdown') return `<label>${esc(f.label)}</label><div class="rte-host" data-channels="${f.channels ? 1 : 0}" data-vars="${esc(JSON.stringify(f.variables || []))}"><textarea ${a} class="rte-src" placeholder="${esc(f.placeholder || '')}">${esc(v)}</textarea></div>`;
   if (f.type === 'boolean') return `<label class="chk"><input type="checkbox" ${a} ${v ? 'checked' : ''}> ${esc(f.label)}</label>`;
   if (f.type === 'channel' || f.type === 'role') return `<label>${esc(f.label)}</label><select ${a}>${grouped(f.type, v)}</select>`;
@@ -654,7 +662,8 @@ function updateDpv(row) {
   const get = k => row.querySelector(`[data-sub="${map[k]}"]`)?.value || '';
   const sub = t => t.replace(/\{(\w+)\}/g, (m, k) => k in ph ? String(ph[k]).replace(/^@/, '') : m);
   const content = get('content'), title = get('title'), desc = get('description'), img = get('image').trim();
-  const color = row.closest('.card')?.querySelector('[data-k=embedColor]')?.value || '';
+  const rowColor = get('color').trim();
+  const color = /^#?[0-9a-f]{6}$/i.test(rowColor) ? rowColor : (row.closest('.card')?.querySelector('[data-k=embedColor]')?.value || '');
   let html = '';
   memberCache.set('0', { name: 'NewMember' });
   const fillSample = t => t.replace(/\{(\w+)\}/g, (m, k) => k === 'user' ? '<@0>' : k in ph ? ph[k] : m);
@@ -670,7 +679,21 @@ function updateDpv(row) {
 function refreshPreviews() { document.querySelectorAll('.lrow').forEach(updateDpv); }
 document.addEventListener('input', e => { const row = e.target.closest?.('.lrow'); if (row) updateDpv(row); });
 document.addEventListener('rte-change', e => { const row = e.target.closest?.('.lrow'); if (row) updateDpv(row); });
-document.addEventListener('input', e => { if (e.target.dataset?.k === 'embedColor') refreshPreviews(); });
+document.addEventListener('input', e => {
+  const t = e.target;
+  if (t.classList?.contains('cpick')) {              // colour wheel -> hex box
+    const tx = t.parentElement.querySelector('.chex');
+    tx.value = t.value; tx.dispatchEvent(new Event('input', { bubbles: true }));
+  } else if (t.classList?.contains('chex')) {        // hex box -> colour wheel
+    const v = t.value.trim();
+    if (/^#?[0-9a-f]{6}$/i.test(v)) t.parentElement.querySelector('.cpick').value = v.startsWith('#') ? v : '#' + v;
+    if (t.dataset.k === 'embedColor') refreshPreviews();
+  }
+});
+document.addEventListener('click', e => {
+  const b = e.target.closest?.('.cclear');
+  if (b) { const tx = b.parentElement.querySelector('.chex'); tx.value = ''; tx.dispatchEvent(new Event('input', { bubbles: true })); }
+});
 function refreshEditors() { document.querySelectorAll('.rte').forEach(h => h._rte?.refresh()); }
 
 /* the "Send a message" card uses the same editor */
