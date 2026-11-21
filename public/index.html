@@ -62,6 +62,30 @@ button.tb.var{font-size:12px;padding:2px 7px}
 .colorfield .cpick{width:44px;height:34px;padding:2px;flex:none;cursor:pointer}
 .colorfield .chex{flex:1;min-width:0}
 button.cclear{margin:0;padding:5px 10px;font-size:13px;background:transparent;color:var(--fg);border:1px solid var(--bd)}
+.barRight{display:flex;align-items:center;gap:10px}
+.dmbtn{display:inline-flex;align-items:center;gap:6px;text-decoration:none;color:var(--fg);border:1px solid var(--bd);border-radius:99px;padding:3px 12px;font-size:13px}
+.dmbtn:hover{border-color:var(--ac)}
+.badge{background:#e5484d;color:#fff;border-radius:99px;padding:0 6px;font-size:11px;font-weight:600;line-height:17px}
+.dmhead{display:flex;align-items:center;gap:12px;margin-bottom:12px}.dmhead h2{margin:0}
+.dmgrid{display:grid;grid-template-columns:320px 1fr;gap:16px;align-items:start}
+@media(max-width:800px){.dmgrid{grid-template-columns:1fr}}
+.dmlist{max-height:640px;overflow:auto}
+.conv{display:flex;gap:10px;align-items:center;width:100%;margin:2px 0 0;padding:8px;background:transparent;color:var(--fg);border:1px solid transparent;border-radius:8px;text-align:left;font-size:14px}
+.conv:hover{border-color:var(--bd)}.conv.on{background:rgba(88,101,242,.16)}
+.conv img{width:36px;height:36px;border-radius:50%;flex:none}
+.conv .cn{display:flex;flex-direction:column;min-width:0;flex:1}
+.conv .cn small{color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.conv .ct{font-size:11px;color:var(--mut);display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.dmthead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.dmwho{display:flex;align-items:center;gap:10px}.dmwho small{display:block;color:var(--mut)}
+.dav{width:40px;height:40px;border-radius:50%}
+#dmMsgs{height:440px;overflow:auto;padding:4px 10px;border:1px solid var(--bd);border-radius:8px;background:var(--bg)}
+.dmmsg{max-width:78%;margin:8px 0;display:flex;flex-direction:column;align-items:flex-start}
+.dmmsg.bot{margin-left:auto;align-items:flex-end}
+.dmbody{padding:7px 11px;border-radius:12px;background:rgba(127,127,127,.2);word-break:break-word;text-align:left}
+.dmmsg.bot .dmbody{background:rgba(88,101,242,.28)}
+.dmmsg small{color:var(--mut);font-size:11px;margin-top:2px}
+.dmimg{display:block;max-width:100%;max-height:240px;border-radius:8px;margin-top:6px}
 .dpv:not(:empty){margin-top:10px}
 .dlabel{font-size:12px;color:var(--mut);margin-bottom:4px}
 .dpv .dm{padding:2px 0 4px;word-break:break-word}
@@ -81,6 +105,7 @@ button.cclear{margin:0;padding:5px 10px;font-size:13px;background:transparent;co
 .ed img.emoji{height:1.4em;width:1.4em;object-fit:contain;vertical-align:-0.3em}
 </style></head><body><main>
 <h1>Bot Control Panel</h1>
+<div id="pageMain">
 <div class="grid">
 <div id="bot" class="card"></div>
 <div id="send" class="card"><h2>Send a message</h2><p>Post as the bot to any channel it can write in.</p>
@@ -91,7 +116,26 @@ button.cclear{margin:0;padding:5px 10px;font-size:13px;background:transparent;co
 <label class="chk"><input type="checkbox" id="mn"> Allow mentions to ping (enables the @ button)</label>
 <button id="sendBtn">Send</button><div id="sendMsg"></div></div>
 <div id="mods"></div>
-</div></main>
+</div>
+</div>
+<div id="pageDms" hidden>
+  <div class="dmhead"><a class="dmbtn" href="#">← Panel</a><h2>Direct messages</h2></div>
+  <div class="dmgrid">
+    <div class="card dmlist"><input id="dmFilter" placeholder="Search conversations…"><div id="dmConvs"></div></div>
+    <div class="card" id="dmThread">
+      <p id="dmEmpty">Select a conversation. Messages are stored from the moment the bot is running, and Sync pulls recent history from Discord.</p>
+      <div id="dmThreadBody" hidden>
+        <div class="dmthead"><div id="dmTitle" class="dmwho"></div><div><button type="button" class="act" id="dmSync" style="margin:0">Sync</button> <button type="button" class="act" id="dmClear" style="margin:0">Remove</button></div></div>
+        <div id="dmSyncMsg" class="err"></div>
+        <div id="dmMsgs"></div>
+        <label>Reply</label>
+        <div id="dmReply"><textarea class="rte-src"></textarea></div>
+        <button id="dmSend">Send</button><div id="dmSendMsg" class="amsg"></div>
+      </div>
+    </div>
+  </div>
+</div>
+</main>
 <script>
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -148,7 +192,7 @@ function fieldBase(f, v, attr) {
 function render(state) {
   const b = state.bot;
   sendEd.setHeader((b.tag || 'Bot').split('#')[0]);
-  $('#bot').innerHTML = `<div class="row"><h2>${b.ready ? esc(b.tag) : 'Connecting…'}</h2><span class="pill">${b.ready ? `${b.guilds} server(s) · ${b.ping}ms` : 'offline'}</span></div>`;
+  $('#bot').innerHTML = `<div class="row"><h2>${b.ready ? esc(b.tag) : 'Connecting…'}</h2><span class="barRight"><a class="dmbtn" href="#dms">✉ DMs${b.dmUnread ? ` <span class="badge">${b.dmUnread}</span>` : ''}</a><span class="pill">${b.ready ? `${b.guilds} server(s) · ${b.ping}ms` : 'offline'}</span></span></div>`;
   mods = state.modules;
   if (editing) return;
   $('#mods').innerHTML = mods.map(m => {
@@ -229,6 +273,8 @@ async function loadGuilds() {
       $('#g').innerHTML = guilds.map(g => `<option value="${g.id}">${esc(g.name)}</option>`).join('');
       if (guilds.some(g => g.id === prev)) $('#g').value = prev;
       fillChannels();
+      dm.sig = '';   // re-render an open DM so channel/role chips resolve to names
+      if (!$('#pageDms').hidden) loadDmThread();
     }
     load();
   } catch {}
@@ -707,6 +753,99 @@ const sendEd = new RichEditor($('#sendEditor'), {
 });
 $('#mn').addEventListener('change', () => sendEd.gate());
 
+/* ================= DMs page ================= */
+const dm = { sel: null, list: [], sig: '', editor: null };
+const ago = t => {
+  const s = (Date.now() - t) / 1000;
+  return s < 60 ? 'now' : s < 3600 ? Math.floor(s / 60) + 'm' : s < 86400 ? Math.floor(s / 3600) + 'h' : Math.floor(s / 86400) + 'd';
+};
+const httpUrl = u => /^https?:\/\//i.test(u) ? u : '';
+
+function dmMsgHtml(m) {
+  const att = (m.attachments || []).filter(a => httpUrl(a.url)).map(a =>
+    /^image\//.test(a.type) || /\.(png|jpe?g|gif|webp)$/i.test(a.name)
+      ? `<a href="${esc(a.url)}" target="_blank" rel="noopener"><img class="dmimg" src="${esc(a.url)}" alt=""></a>`
+      : `<div><a href="${esc(a.url)}" target="_blank" rel="noopener">📎 ${esc(a.name)}</a></div>`).join('');
+  const emb = (m.embeds || []).map(e => `<div class="dembed">${e.title ? `<div class="dt">${esc(e.title)}</div>` : ''}${e.description ? `<div class="dd">${mdToHtml(e.description)}</div>` : ''}${httpUrl(e.image) ? `<img class="dimg" src="${esc(e.image)}" alt="">` : ''}</div>`).join('');
+  return `<div class="dmmsg ${m.fromBot ? 'bot' : 'user'}"><div class="dmbody">${mdToHtml(m.content)}${att}${emb}</div><small>${esc(m.fromBot ? 'You' : m.authorName)} · ${esc(new Date(m.at).toLocaleString())}</small></div>`;
+}
+
+function renderDmList() {
+  const q = $('#dmFilter').value.trim().toLowerCase();
+  const items = dm.list.filter(c => !q || c.name.toLowerCase().includes(q) || c.username.toLowerCase().includes(q));
+  $('#dmConvs').innerHTML = items.length
+    ? items.map(c => `<button type="button" class="conv${c.id === dm.sel ? ' on' : ''}" data-id="${esc(c.id)}"><img src="${esc(c.avatar)}" alt=""><span class="cn"><b>${esc(c.name)}</b><small>${esc(c.preview)}</small></span><span class="ct">${esc(ago(c.lastAt))}${c.unread ? `<span class="badge">${c.unread}</span>` : ''}</span></button>`).join('')
+    : '<p>' + (dm.list.length ? 'No matches.' : 'No direct messages yet. They show up here when someone DMs the bot.') + '</p>';
+}
+
+async function loadDmList() {
+  try { dm.list = await (await fetch('/api/dms')).json(); renderDmList(); } catch {}
+}
+
+function renderThread(j) {
+  const info = j.user || dm.list.find(c => c.id === dm.sel);
+  $('#dmTitle').innerHTML = info ? `<img class="dav" src="${esc(info.avatar)}" alt=""><div><b>${esc(info.name)}</b><small>@${esc(info.username)} · ${esc(info.id)}</small></div>` : `<div><b>${esc(dm.sel)}</b></div>`;
+  $('#dmSyncMsg').textContent = j.syncError ? 'Could not sync from Discord: ' + j.syncError : '';
+  const last = j.messages[j.messages.length - 1];
+  const sig = j.messages.length + ':' + (last?.id || '');
+  if (sig === dm.sig) return;
+  const box = $('#dmMsgs');
+  const atBottom = !dm.sig || box.scrollHeight - box.scrollTop - box.clientHeight < 60;
+  dm.sig = sig;
+  box.innerHTML = j.messages.length ? j.messages.map(dmMsgHtml).join('') : '<p>No messages stored for this person yet.</p>';
+  if (atBottom) box.scrollTop = box.scrollHeight;
+}
+
+async function loadDmThread(sync = false) {
+  const id = dm.sel;
+  if (!id) return;
+  try {
+    const j = await (await fetch(`/api/dms/${id}${sync ? '?sync=1' : ''}`)).json();
+    if (id === dm.sel) { renderThread(j); loadDmList(); }
+  } catch {}
+}
+
+function openDm(id) {
+  dm.sel = id; dm.sig = '';
+  $('#dmEmpty').hidden = true; $('#dmThreadBody').hidden = false;
+  $('#dmMsgs').innerHTML = ''; $('#dmSendMsg').textContent = '';
+  renderDmList(); loadDmThread(true);
+}
+
+async function sendDmReply() {
+  const out = $('#dmSendMsg'), text = dm.editor.value.trim();
+  if (!dm.sel || !text) return;
+  out.className = 'amsg'; out.textContent = 'Sending…';
+  try {
+    const r = await fetch(`/api/dms/${dm.sel}/send`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ content: text }) });
+    const j = await r.json().catch(() => ({}));
+    out.className = 'amsg ' + (r.ok ? 'ok' : 'err'); out.textContent = r.ok ? 'Sent.' : (j.error || 'Failed');
+    if (r.ok) { dm.editor.setValue(''); loadDmThread(); }
+  } catch (e) { out.className = 'amsg err'; out.textContent = 'Could not reach the bot: ' + e.message; }
+}
+
+dm.editor = new RichEditor($('#dmReply'), { placeholder: 'Reply… (Ctrl+Enter to send)', onSubmit: sendDmReply });
+$('#dmSend').addEventListener('click', sendDmReply);
+$('#dmFilter').addEventListener('input', renderDmList);
+$('#dmConvs').addEventListener('click', e => { const b = e.target.closest('button.conv'); if (b) location.hash = '#dms/' + b.dataset.id; });
+$('#dmSync').addEventListener('click', () => { dm.sig = ''; loadDmThread(true); });
+$('#dmClear').addEventListener('click', async () => {
+  if (!dm.sel || !confirm('Remove this conversation from the panel? (It stays in Discord.)')) return;
+  await fetch(`/api/dms/${dm.sel}`, { method: 'DELETE' }).catch(() => {});
+  dm.sel = null; dm.sig = ''; $('#dmEmpty').hidden = false; $('#dmThreadBody').hidden = true;
+  location.hash = '#dms'; loadDmList();
+});
+
+/* two pages, switched by the address hash: #  = panel, #dms = DMs, #dms/<userId> = one conversation */
+function route() {
+  const m = /^#dms(?:\/(\d+))?$/.exec(location.hash);
+  $('#pageMain').hidden = !!m; $('#pageDms').hidden = !m;
+  if (m) { loadDmList(); if (m[1] && m[1] !== dm.sel) openDm(m[1]); }
+  else layoutGrid();
+}
+window.addEventListener('hashchange', route);
+setInterval(() => { if (!$('#pageDms').hidden) { loadDmList(); loadDmThread(); } }, 4000);
+
 /* masonry: every card spans as many 8px rows as its height needs, so columns fill evenly at any width */
 function layoutGrid() {
   document.querySelectorAll('.grid .card').forEach(c => {
@@ -717,6 +856,7 @@ const cardObserver = new ResizeObserver(layoutGrid);
 function observeCards() { document.querySelectorAll('.grid .card').forEach(c => cardObserver.observe(c)); layoutGrid(); }
 observeCards();
 document.querySelector('.grid').classList.add('masonry');
+route();
 async function load() { try { render(await (await fetch('/api/state')).json()); } catch {} }
 setTimeout(loadGuilds, 1500); setInterval(loadGuilds, 30000);
 load(); setInterval(load, 5000);

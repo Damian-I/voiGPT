@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { modules } from './modules/index.js';
 import { getModuleConfig, setModuleConfig, getSecret } from './config.js';
+import { listDms, getDm, sendDm, clearDm, unreadTotal } from './dms.js';
 
 const MASK = '********';
 const pub = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
@@ -32,7 +33,7 @@ export function startWeb(client, manager, port) {
 
   app.get('/api/state', (req, res) => {
     res.json({
-      bot: { ready: client.isReady(), tag: client.user?.tag ?? null, guilds: client.guilds.cache.size, ping: client.ws.ping },
+      bot: { ready: client.isReady(), tag: client.user?.tag ?? null, guilds: client.guilds.cache.size, ping: client.ws.ping, dmUnread: unreadTotal() },
       modules: modules.map(m => ({
         id: m.id, name: m.name, description: m.description, schema: m.schema, actions: m.actions || [],
         config: mask(m, getModuleConfig(m)), status: m.getStatus?.() ?? null,
@@ -110,6 +111,22 @@ export function startWeb(client, manager, port) {
     if (!mod?.runAction || !mod.actions?.some(a => a.id === req.params.action)) return res.sendStatus(404);
     try { res.json({ ok: true, message: (await mod.runAction(req.params.action)) || 'Done' }); }
     catch (e) { res.status(400).json({ error: e.message }); }
+  });
+
+  app.get('/api/dms', (req, res) => res.json(listDms()));
+  app.get('/api/dms/:id', async (req, res) => {
+    if (!/^\d+$/.test(req.params.id)) return res.sendStatus(400);
+    res.json(await getDm(req.params.id, req.query.sync === '1'));
+  });
+  app.post('/api/dms/:id/send', async (req, res) => {
+    if (!/^\d+$/.test(req.params.id)) return res.sendStatus(400);
+    const content = String(req.body.content || '').trim();
+    if (!content || content.length > 2000) return res.status(400).json({ error: 'Message must be 1-2000 characters' });
+    try { res.json(await sendDm(req.params.id, content)); } catch (e) { res.status(400).json({ error: e.message }); }
+  });
+  app.delete('/api/dms/:id', (req, res) => {
+    if (!/^\d+$/.test(req.params.id)) return res.sendStatus(400);
+    clearDm(req.params.id); res.json({ ok: true });
   });
 
   app.get('/api/members', async (req, res) => {

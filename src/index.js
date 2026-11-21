@@ -2,6 +2,7 @@ import { Client, Events, GatewayIntentBits, Partials } from 'discord.js';
 import { loadConfig, getModuleConfig, getSecret } from './config.js';
 import { modules } from './modules/index.js';
 import { startWeb } from './web.js';
+import { initDms } from './dms.js';
 
 const token = getSecret('DISCORD_TOKEN');
 if (!token) { console.error('No DISCORD_TOKEN found (set the env var or add it to data/secrets.json)'); process.exit(1); }
@@ -14,10 +15,12 @@ const client = new Client({
     GatewayIntentBits.GuildMessageReactions,
     GatewayIntentBits.MessageContent, // privileged: enable in Developer Portal > Bot
     GatewayIntentBits.GuildMembers,   // privileged: Server Members Intent (join/leave messages)
+    GatewayIntentBits.DirectMessages, // the DMs page
   ],
   partials: [Partials.Message, Partials.Channel, Partials.Reaction],
 });
 const log = (...a) => console.log(new Date().toISOString(), ...a);
+initDms(client, log);
 
 const manager = {
   async apply(mod) {
