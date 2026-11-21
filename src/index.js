@@ -3,6 +3,7 @@ import { loadConfig, getModuleConfig, getSecret } from './config.js';
 import { modules } from './modules/index.js';
 import { startWeb } from './web.js';
 import { initDms } from './dms.js';
+import { initPresence } from './presence.js';
 
 const token = getSecret('DISCORD_TOKEN');
 if (!token) { console.error('No DISCORD_TOKEN found (set the env var or add it to data/secrets.json)'); process.exit(1); }
@@ -21,6 +22,7 @@ const client = new Client({
 });
 const log = (...a) => console.log(new Date().toISOString(), ...a);
 initDms(client, log);
+initPresence(client);
 
 const manager = {
   async apply(mod) {

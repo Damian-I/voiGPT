@@ -1,8 +1,11 @@
-// To add a feature: create a file exporting a module (see twitchLive.js) and add it here.
+// To add a feature: create a file exporting a module (see botStatus.js) and add it here.
+import botStatus from './botStatus.js';
 import twitchLive from './twitchLive.js';
 import starboard from './starboard.js';
 import reactionRoles from './reactionRoles.js';
 import memberJoin from './memberJoin.js';
+import autoRole from './autoRole.js';
+import welcomeDm from './welcomeDm.js';
 import memberLeave from './memberLeave.js';
 import serverBoost from './serverBoost.js';
-export const modules = [twitchLive, starboard, reactionRoles, memberJoin, memberLeave, serverBoost];
+export const modules = [botStatus, twitchLive, starboard, reactionRoles, memberJoin, autoRole, welcomeDm, memberLeave, serverBoost];

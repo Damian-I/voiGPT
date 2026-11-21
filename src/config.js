@@ -10,6 +10,7 @@ export function loadConfig() {
   try { cfg = JSON.parse(fs.readFileSync(FILE, 'utf8')); } catch { /* first run */ }
   cfg.modules ||= {};
   migrateWelcome();
+  migrateSplitModules();
 }
 
 // The old single "Welcome, Leave & Boost" module is now three modules; carry the saved settings over once.
@@ -48,4 +49,31 @@ export function setModuleConfig(id, value) {
 export function getSecret(name) {
   if (process.env[name]) return process.env[name];
   try { return JSON.parse(fs.readFileSync(path.join(DIR, 'secrets.json'), 'utf8'))[name]; } catch { return undefined; }
+}
+
+// Settings that used to live inside bigger modules now belong to modules of their own.
+function migrateSplitModules() {
+  const m = cfg.modules;
+  let changed = false;
+
+  const tw = m.twitchLive;
+  if (tw && ('offlineText' in tw || 'offlineType' in tw || 'offlineStatus' in tw)) {
+    m.botStatus ??= { enabled: !!tw.enabled, status: tw.offlineStatus ?? 'online', type: tw.offlineType ?? 'Watching', text: tw.offlineText ?? '' };
+    delete tw.offlineText; delete tw.offlineType; delete tw.offlineStatus;
+    changed = true;
+  }
+
+  const mj = m.memberJoin;
+  if (mj && ('autoRole' in mj || 'dm' in mj || 'dmText' in mj)) {
+    const wait = !!mj.waitScreening, bots = mj.ignoreBots ?? true;
+    m.autoRole ??= { enabled: !!(mj.enabled && mj.autoRole), roleId: mj.autoRole ?? '', waitScreening: wait, ignoreBots: bots };
+    m.welcomeDm ??= { enabled: !!(mj.enabled && mj.dm), text: mj.dmText ?? '', waitScreening: wait, ignoreBots: bots };
+    delete mj.autoRole; delete mj.dm; delete mj.dmText;
+    changed = true;
+  }
+
+  if (changed) {
+    try { if (!fs.existsSync(FILE + '.pre-modules.bak')) fs.copyFileSync(FILE, FILE + '.pre-modules.bak'); } catch { /* nothing to back up */ }
+    fs.writeFileSync(FILE, JSON.stringify(cfg, null, 2));
+  }
 }

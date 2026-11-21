@@ -1,4 +1,5 @@
 import { ActivityType } from 'discord.js';
+import { setPresenceOverride, clearPresenceOverride } from '../presence.js';
 
 let timer = null;
 let token = null, tokenExp = 0;
@@ -19,21 +20,17 @@ async function getToken(c) {
   return token;
 }
 
-function setOffline(c) {
-  const activities = c.offlineText ? [{ name: c.offlineText, type: ActivityType[c.offlineType] ?? ActivityType.Playing }] : [];
-  ctx.client.user.setPresence({ status: c.offlineStatus || 'online', activities });
-}
-
-function setLive(c, s) {
+function goLive(c, s) {
   const name = c.liveText.replace('{title}', s.title).replace('{game}', s.game_name || '').slice(0, 128);
-  ctx.client.user.setPresence({
+  setPresenceOverride('twitch', {
     status: 'online',
     activities: [{ name, type: ActivityType.Streaming, url: `https://twitch.tv/${c.channel}` }],
   });
 }
 
 async function check() {
-  const c = ctx.config;
+  const c = ctx?.config;
+  if (!c) return;
   try {
     const t = await getToken(c);
     const r = await fetch(`https://api.twitch.tv/helix/streams?user_login=${encodeURIComponent(c.channel)}`, {
@@ -45,15 +42,15 @@ async function check() {
     const wasLive = status.live, oldTitle = status.title;
     if (s) {
       status = { ...status, live: true, title: s.title, game: s.game_name || '' };
-      if (!wasLive || oldTitle !== s.title) { setLive(c, s); ctx.log(`${c.channel} is LIVE`); }
+      if (!wasLive || oldTitle !== s.title) { goLive(c, s); ctx.log(`${c.channel} is LIVE`); }
     } else {
       status = { ...status, live: false, title: '', game: '' };
-      if (wasLive || status.lastCheck === null) { setOffline(c); ctx.log(`${c.channel} is offline`); }
+      if (wasLive) { clearPresenceOverride('twitch'); ctx.log(`${c.channel} is offline`); }
     }
     status.error = null;
   } catch (e) {
     status.error = e.message;
-    ctx.log('twitchLive error:', e.message);
+    ctx?.log('twitchLive error:', e.message);
   }
   status.lastCheck = new Date().toISOString();
 }
@@ -61,16 +58,13 @@ async function check() {
 export default {
   id: 'twitchLive',
   name: 'Twitch Live Indicator',
-  description: 'Switches the bot to the purple “Streaming” status while a Twitch channel is live.',
+  description: 'Shows the purple "Streaming" status while a Twitch channel is live. It replaces the Bot Status while the stream is on.',
   schema: [
     { key: 'channel', label: 'Twitch channel (login name)', type: 'text' },
     { key: 'clientId', label: 'Twitch Client ID', type: 'text' },
     { key: 'clientSecret', label: 'Twitch Client Secret', type: 'password' },
     { key: 'pollSeconds', label: 'Check interval (seconds)', type: 'number', default: 60 },
     { key: 'liveText', label: 'Live status text ({title}, {game})', type: 'text', default: '{title}' },
-    { key: 'offlineText', label: 'Offline status text (blank = none)', type: 'text', default: '' },
-    { key: 'offlineType', label: 'Offline activity type', type: 'select', options: ['Playing', 'Watching', 'Listening', 'Competing'], default: 'Watching' },
-    { key: 'offlineStatus', label: 'Offline presence', type: 'select', options: ['online', 'idle', 'dnd', 'invisible'], default: 'online' },
   ],
   async start(context) {
     ctx = context;
@@ -82,7 +76,8 @@ export default {
   },
   async stop() {
     clearInterval(timer); timer = null; token = null;
-    if (ctx?.client?.user) ctx.client.user.setPresence({ status: 'online', activities: [] });
+    clearPresenceOverride('twitch');
+    ctx = null;
     status = { running: false, live: false, title: '', game: '', lastCheck: null, error: null };
   },
   getStatus: () => status,
