@@ -19,6 +19,10 @@ textarea{min-height:90px;resize:vertical;font:inherit}
 button{margin-top:14px;padding:8px 16px;border:0;border-radius:8px;background:var(--ac);color:#fff;cursor:pointer}
 button.add,button.rm,button.act{background:transparent;color:var(--fg);border:1px solid var(--bd);margin-top:8px;padding:5px 10px;font-size:13px}
 .lrow{border:1px solid var(--bd);border-radius:8px;padding:4px 10px 10px;margin-top:8px}
+.lrow .lrow{background:rgba(127,127,127,.07)}
+.list.inline>.lrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) auto;gap:8px;align-items:end;padding:2px 8px 8px}
+.list.inline>.lrow>.rm{margin:0}
+.fld>button.add{margin-bottom:2px}
 .row{display:flex;justify-content:space-between;align-items:center}
 .pill{font-size:12px;padding:2px 8px;border-radius:99px;border:1px solid var(--bd)}
 .live{background:#9146ff;color:#fff;border-color:#9146ff}
@@ -53,8 +57,13 @@ button.tb.on{background:var(--ac);color:#fff;border-color:var(--ac)}
 .hint{font-size:12px;color:var(--mut);margin:4px 0 0}
 .amsg{font-size:13px;margin-top:8px}
 .rte.compact .ed{min-height:56px}
-.rte.compact .tools,.rte.compact .vars{display:none}
-.rte.compact:focus-within .tools,.rte.compact:focus-within .vars{display:flex}
+.rte.compact .vars{display:none}
+.rte.compact .tools>button{display:none}
+.rte.compact:focus-within .vars{display:flex}
+.rte.compact:focus-within .tools>button:not([data-c=channel]){display:inline-block}
+.chanrow{margin-top:6px}
+.chansel{width:auto;max-width:100%;padding:5px 8px;font-size:13px}
+.mention.bad{background:rgba(229,72,77,.14);color:#e5484d;border:1px dashed #e5484d}
 .vars{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-bottom:8px;font-size:12px;color:var(--mut)}
 button.tb.var{font-size:12px;padding:2px 7px}
 .mention.ph{background:rgba(88,101,242,.1);border:1px dashed var(--ac)}
@@ -162,7 +171,7 @@ function grouped(kind, v) {
 }
 
 function rowHtml(f, row = {}) {
-  return `<div class="lrow">${f.fields.map(s => field(s, row[s.key] ?? s.default ?? '', 'data-sub')).join('')}<button type="button" class="rm">Remove</button></div>`;
+  return `<div class="lrow">${f.fields.map(s => `<div class="fld">${field(s, row[s.key] ?? s.default ?? '', 'data-sub')}</div>`).join('')}<button type="button" class="rm">Remove</button></div>`;
 }
 
 function field(f, v, attr = 'data-k') {
@@ -183,7 +192,7 @@ function fieldBase(f, v, attr) {
   if (f.type === 'select') return `<label>${esc(f.label)}</label><select ${a}>${f.options.map(o => `<option ${o === v ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
   if (f.type === 'list') {
     const rows = Array.isArray(v) ? v : [];
-    return `<label>${esc(f.label)}</label><div class="list" data-list="${f.key}">${rows.map(r => rowHtml(f, r)).join('')}</div><button type="button" class="add" data-add="${f.key}">+ Add</button>`;
+    return `<label>${esc(f.label)}</label><div class="list${f.inline ? ' inline' : ''}" data-list="${f.key}" data-fields="${esc(JSON.stringify(f.fields))}">${rows.map(r => rowHtml(f, r)).join('')}</div><button type="button" class="add" data-add="${f.key}">${esc(f.addLabel || '+ Add')}</button>`;
   }
   const t = f.type === 'password' ? 'password' : f.type === 'number' ? 'number' : 'text';
   return `<label>${esc(f.label)}</label><input ${a} type="${t}" value="${esc(v)}" placeholder="${esc(f.placeholder || '')}">`;
@@ -220,8 +229,8 @@ document.addEventListener('click', async e => {
   if (b.classList.contains('rm')) { editing = true; b.closest('.lrow').remove(); return; }
   if (b.classList.contains('add')) {
     editing = true;
-    const f = mods.find(m => m.id === card.dataset.id).schema.find(x => x.key === b.dataset.add);
-    card.querySelector(`[data-list="${f.key}"]`).insertAdjacentHTML('beforeend', rowHtml(f));
+    const list = b.previousElementSibling;   // the list this button belongs to (works for lists inside rows too)
+    list.insertAdjacentHTML('beforeend', rowHtml({ fields: JSON.parse(list.dataset.fields) }));
     initEditors(card);
     refreshPreviews();
     return;
@@ -238,11 +247,7 @@ document.addEventListener('click', async e => {
   if (!b.classList.contains('save')) return;
   const body = {};
   card.querySelectorAll('[data-k]').forEach(el => body[el.dataset.k] = el.type === 'checkbox' ? el.checked : el.value);
-  card.querySelectorAll('[data-list]').forEach(l => {
-    body[l.dataset.list] = [...l.querySelectorAll('.lrow')].map(r => {
-      const o = {}; r.querySelectorAll('[data-sub]').forEach(el => o[el.dataset.sub] = el.value); return o;
-    });
-  });
+  card.querySelectorAll('[data-list]').forEach(l => { if (!l.closest('.lrow')) body[l.dataset.list] = collectList(l); });
   b.textContent = 'Saving…';
   await fetch(`/api/modules/${card.dataset.id}`, { method: 'PUT', headers: {'Content-Type':'application/json'}, body: JSON.stringify(body) });
   editing = false; load();
@@ -304,8 +309,9 @@ function mdInline(s, ph) {
   s = s.replace(/https?:\/\/[^\s<>*|]+/g, u => keep('<a href="' + esc(u) + '">' + esc(u) + '</a>'));
   const roleOf = id => { for (const g of guilds) { const r = (g.mentionRoles || []).find(x => x.id === id); if (r) return r; } return null; };
   const pill = (raw, label, color) => keep('<span class="mention" contenteditable="false" data-e="' + esc(raw) + '"' + (color ? ' style="color:' + esc(color) + '"' : '') + '>' + esc(label) + '</span>');
-  const chanOf = id => { for (const g of guilds) { const c = (g.mentionChannels || []).find(x => x.id === id); if (c) return c; } return null; };
+  const chanOf = id => { for (const g of guilds) { const c = (g.mentionChannels || g.channels || []).find(x => x.id === id); if (c) return c; } return null; };
   s = s.replace(/<#(\d+)>/g, (raw, id) => pill(raw, '#' + (chanOf(id)?.name || 'unknown-channel')));
+  s = s.replace(/<#([^>\s]*)>/g, raw => keep('<span class="mention bad" contenteditable="false" data-e="' + esc(raw) + '" title="Not a real channel. Delete it and use the # button.">⚠ ' + esc(raw) + '</span>'));   // anything left over is not a real channel
   s = s.replace(/<@&(\d+)>/g, (raw, id) => { const r = roleOf(id); return pill(raw, '@' + (r ? r.name : 'unknown-role'), r?.color); });
   s = s.replace(/<@!?(\d+)>/g, (raw, id) => pill(raw, '@' + (memberCache.get(id)?.name || 'unknown-user')));
   s = s.replace(/(^|[^\w])@(everyone|here)(?!\w)/g, (_, pre, w) => pre + pill('@' + w, '@' + w));
@@ -436,7 +442,9 @@ class RichEditor {
       <div class="pop cpop" hidden><input class="csearch" placeholder="Search channels"><div class="alist clist"></div></div>
       <div class="pvhead" hidden></div>
       <div class="ed" contenteditable="true" spellcheck="true" data-ph="${esc(o.placeholder || 'Type a message…')}"></div>
+      ${o.channels && o.compact ? '<div class="chanrow"><select class="chansel" title="Insert a link to a channel at the cursor"></select></div>' : ''}
       <div class="cnt"><span class="n">0</span>/2000</div>
+      <div class="err warn2" hidden>Part of this isn't a real channel link (marked ⚠). Delete it and use the # button to pick the channel.</div>
       <div class="err warn" hidden>Mentions in this message won't ping until you tick "Allow mentions".</div>
       <details><summary>Markdown source</summary><div class="slot"></div></details>`;
     this.q = s => host.querySelector(s);
@@ -444,7 +452,7 @@ class RichEditor {
     this.ed = this.q('.ed'); this.ed.rte = this;
     this.lastGuild = this.guild()?.name || '';
     this.bind();
-    this.toEd(); this.gate();
+    this.fillChanSelect(); this.toEd(); this.gate();
     if (o.header) this.setHeader(o.header);
   }
 
@@ -460,6 +468,7 @@ class RichEditor {
   count() {
     const v = this.src.value, n = v.length, el = this.q('.n');
     el.textContent = n; el.style.color = n > 2000 ? '#d33' : '';
+    this.q('.warn2').hidden = !/<#(?!\d+>)[^>\s]*>/.test(v);
     this.q('.warn').hidden = !(this.o.mentions && /<@[&!]?\d+>|@everyone|@here/.test(v) && !this.o.mentions());
   }
 
@@ -476,6 +485,7 @@ class RichEditor {
     this.people = []; this.peopleErr = ''; this.req++;
     if (!this.q('.epop').hidden) this.renderEmojis();
     if (!this.q('.cpop').hidden) this.renderChannels();
+    this.fillChanSelect();
     if (this.o.mentions && !this.q('.apop').hidden) { this.renderMentions(); if (this.tab === 'people') this.loadPeople(); }
     const name = this.guild()?.name || '';
     if (this.vars.length && name !== this.lastGuild) { this.lastGuild = name; this.toEd(); }
@@ -517,6 +527,12 @@ class RichEditor {
       if (b) this.insertAtCaret(mdInline(`<${b.dataset.a === '1' ? 'a' : ''}:${b.dataset.n}:${b.dataset.id}>`));
     });
     this.q('.esearch').addEventListener('input', () => this.renderEmojis());
+    this.q('.chansel')?.addEventListener('change', e => {
+      const id = e.target.value;
+      if (!id) return;
+      e.target.value = '';
+      this.insertAtCaret(mdInline(`<#${id}>`));
+    });
     if (this.o.channels) {
       this.q('.csearch').addEventListener('input', () => this.renderChannels());
       const cl = this.q('.clist');
@@ -627,9 +643,22 @@ class RichEditor {
     }
   }
 
+  fillChanSelect() {   // always-visible channel dropdown used by the compact (embed / greeting) editors
+    const sel = this.q('.chansel');
+    if (!sel) return;
+    const list = this.guild()?.mentionChannels || this.guild()?.channels || [];
+    let html = '<option value="">＃ Link a channel…</option>', last = null;
+    for (const c of list) {
+      const cat = c.category || 'No category';
+      if (cat !== last) { if (last !== null) html += '</optgroup>'; html += `<optgroup label="${esc(cat)}">`; last = cat; }
+      html += `<option value="${esc(c.id)}">#${esc(c.name)}</option>`;
+    }
+    sel.innerHTML = html + (last !== null ? '</optgroup>' : '');
+  }
+
   renderChannels() {
     const q = this.q('.csearch').value.trim().toLowerCase();
-    const list = (this.guild()?.mentionChannels || []).filter(c => !q || c.name.toLowerCase().includes(q));
+    const list = (this.guild()?.mentionChannels || this.guild()?.channels || []).filter(c => !q || c.name.toLowerCase().includes(q));
     let last = null, html = '';
     for (const c of list) {
       if (c.category !== last) { last = c.category; html += `<small class="cat">${esc(c.category || 'No category')}</small>`; }
@@ -701,6 +730,15 @@ function initEditors(root = document) {
     new RichEditor(h, { variables: vars, channels: h.dataset.channels === '1', compact: true, placeholder: h.querySelector('textarea')?.placeholder });
   });
 }
+/* rows can hold booleans and lists of their own (e.g. a message with several emoji/role pairs) */
+function collectRow(row) {
+  const o = {};
+  row.querySelectorAll('[data-sub]').forEach(el => { if (el.closest('.lrow') === row) o[el.dataset.sub] = el.type === 'checkbox' ? el.checked : el.value; });
+  row.querySelectorAll('[data-list]').forEach(l => { if (l.closest('.lrow') === row) o[l.dataset.list] = collectList(l); });
+  return o;
+}
+function collectList(l) { return [...l.children].filter(r => r.classList.contains('lrow')).map(collectRow); }
+
 function updateDpv(row) {
   const el = row.querySelector('.dpv');
   if (!el) return;

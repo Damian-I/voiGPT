@@ -1,5 +1,5 @@
 import { Events } from 'discord.js';
-import { fill, VARS } from './greetings.js';
+import { fill, VARS, badChannelLink, badChannelMsg } from './greetings.js';
 import { joinFlow } from './joinFlow.js';
 
 let ctx = null;
@@ -30,5 +30,8 @@ export default {
     for (const [ev, fn] of handlers) client?.off(ev, fn);
     handlers = []; flow.clear(); ctx = null; client = null;
   },
-  getStatus: () => ({ running: !!ctx, error: ctx && !String(ctx.config.text || '').trim() ? 'Write the private message' : null }),
+  getStatus: () => {
+    const c = ctx?.config, bad = c && badChannelLink(c);
+    return { running: !!ctx, error: c && !String(c.text || '').trim() ? 'Write the private message' : bad ? badChannelMsg(bad) : null };
+  },
 };

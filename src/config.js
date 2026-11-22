@@ -72,6 +72,21 @@ function migrateSplitModules() {
     changed = true;
   }
 
+  // Reaction Roles: one entry per message with its emoji/role pairs (was one flat rule per emoji plus a global swap switch)
+  const rr = m.reactionRoles;
+  if (rr && Array.isArray(rr.rules) && !('messages' in rr)) {
+    const groups = new Map();
+    for (const r of rr.rules) {
+      const link = String(r?.messageLink ?? '');
+      const key = /(\d+)\/(\d+)\/(\d+)\s*$/.exec(link)?.slice(1).join('/') ?? link;
+      if (!groups.has(key)) groups.set(key, { link, swap: !!rr.exclusive, pairs: [] });
+      groups.get(key).pairs.push({ emoji: r?.emoji ?? '', roleId: r?.roleId ?? '' });
+    }
+    rr.messages = [...groups.values()];
+    delete rr.rules; delete rr.exclusive;
+    changed = true;
+  }
+
   if (changed) {
     try { if (!fs.existsSync(FILE + '.pre-modules.bak')) fs.copyFileSync(FILE, FILE + '.pre-modules.bak'); } catch { /* nothing to back up */ }
     fs.writeFileSync(FILE, JSON.stringify(cfg, null, 2));

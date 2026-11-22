@@ -15,6 +15,17 @@ function mask(mod, cfg) {
   return out;
 }
 
+// Rows arrive from the browser, so rebuild them from the schema: only known keys, right types, lists may nest.
+function cleanRow(fields, row) {
+  return Object.fromEntries(fields.filter(sf => sf.key).map(sf => {
+    const v = row?.[sf.key];
+    if (sf.type === 'boolean') return [sf.key, !!v];
+    if (sf.type === 'list') return [sf.key, cleanList(sf, v)];
+    return [sf.key, String(v ?? '')];
+  }));
+}
+const cleanList = (f, v) => (Array.isArray(v) ? v : []).slice(0, 100).map(row => cleanRow(f.fields, row));
+
 export function startWeb(client, manager, port) {
   const app = express();
   app.use(express.json());
@@ -51,10 +62,7 @@ export function startWeb(client, manager, port) {
       let v = req.body[f.key];
       if (f.type === 'password' && v === MASK) v = old[f.key];
       if (f.type === 'number') v = Number(v);
-      if (f.type === 'list') {
-        v = (Array.isArray(v) ? v : []).slice(0, 100)
-          .map(row => Object.fromEntries(f.fields.filter(sf => sf.key).map(sf => [sf.key, String(row?.[sf.key] ?? '')])));
-      }
+      if (f.type === 'list') v = cleanList(f, v);
       next[f.key] = v ?? f.default ?? (f.type === 'list' ? [] : '');
     }
     setModuleConfig(mod.id, next);

@@ -18,8 +18,17 @@ export function fill(tpl, user, guild, member, raw = false) {
     boostTier: Number(guild.premiumTier) || 0,
     avatar: user.displayAvatarURL({ size: 512, extension: 'png' }),
   };
-  return tpl.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m));
+  return tpl.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m))
+    .replace(/<#(?!\d+>)([^>\s]*)>/g, '#$1');   // a made-up channel link would show as raw text; make it plain text instead
 }
+
+// The first fake channel link (like <#RULES_CHANNEL>) in a module's messages, or null.
+export function badChannelLink(c) {
+  const rows = Array.isArray(c.messages) ? c.messages.flatMap(r => [r?.text, r?.embedTitle, r?.embedDesc]) : [];
+  for (const t of [...rows, c.text]) { const m = /<#(?!\d+>)[^>\s]*>/.exec(String(t || '')); if (m) return m[0]; }
+  return null;
+}
+export const badChannelMsg = link => `A greeting contains ${link}, which isn't a real channel. Use the # button to pick one.`;
 
 export const VARS = [
   { key: 'user', label: 'User', sample: '@NewMember' },

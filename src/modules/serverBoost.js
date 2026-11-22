@@ -1,5 +1,5 @@
 import { Events, MessageType } from 'discord.js';
-import { createGreeter, greetingSchema } from './greetings.js';
+import { createGreeter, greetingSchema, badChannelLink, badChannelMsg } from './greetings.js';
 
 const greet = createGreeter();
 const recentBoost = new Map();   // dedupe: the boost system message and the member update arrive together
@@ -41,5 +41,8 @@ export default {
     for (const [ev, fn] of handlers) client?.off(ev, fn);
     handlers = []; ctx = null; client = null;
   },
-  getStatus: () => ({ running: !!ctx, error: ctx && !ctx.config.channelId ? 'Pick a boost channel' : null }),
+  getStatus: () => {
+    const c = ctx?.config, bad = c && badChannelLink(c);
+    return { running: !!ctx, error: c && !c.channelId ? 'Pick a boost channel' : bad ? badChannelMsg(bad) : null };
+  },
 };

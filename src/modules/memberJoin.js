@@ -1,5 +1,5 @@
 import { Events } from 'discord.js';
-import { createGreeter, greetingSchema } from './greetings.js';
+import { createGreeter, greetingSchema, badChannelLink, badChannelMsg } from './greetings.js';
 import { joinFlow } from './joinFlow.js';
 
 const greet = createGreeter();
@@ -37,5 +37,8 @@ export default {
     for (const [ev, fn] of handlers) client?.off(ev, fn);
     handlers = []; flow.clear(); ctx = null; client = null;
   },
-  getStatus: () => ({ running: !!ctx, error: ctx && !ctx.config.channelId ? 'Pick a welcome channel' : null }),
+  getStatus: () => {
+    const c = ctx?.config, bad = c && badChannelLink(c);
+    return { running: !!ctx, error: c && !c.channelId ? 'Pick a welcome channel' : bad ? badChannelMsg(bad) : null };
+  },
 };

@@ -6,21 +6,30 @@ let status = { running: false, error: null };
 
 const strip = s => String(s || '').replace(/\uFE0F/g, '').trim();
 const LINK = /discord(?:app)?\.com\/channels\/(\d+)\/(\d+)\/(\d+)/;
+const emojiKey = e => e.id ?? strip(e.name);
 
+// messages: [{ link, swap, pairs: [{ emoji, roleId }] }]  ->  one flat rule per emoji, each knowing if its message swaps roles
 function parseRules(c) {
-  const rows = Array.isArray(c.rules) ? c.rules : [];
+  const groups = Array.isArray(c.messages) ? c.messages : [];
   const rules = [];
-  for (const r of rows) {
-    const m = LINK.exec(r.messageLink || '');
-    const raw = String(r.emoji || '').trim();
-    if (!m || !r.roleId || !raw) continue;
-    const customId = raw.includes(':') ? /(\d{17,20})/.exec(raw)?.[1] : null;
-    rules.push({ guildId: m[1], channelId: m[2], messageId: m[3], roleId: r.roleId, key: customId ?? strip(raw), react: raw });
+  let bad = 0;
+  for (const g of groups) {
+    const m = LINK.exec(g?.link || '');
+    if (!m) { bad++; continue; }
+    for (const p of Array.isArray(g.pairs) ? g.pairs : []) {
+      const raw = String(p?.emoji || '').trim();
+      if (!raw || !p?.roleId) { bad++; continue; }
+      const customId = raw.includes(':') ? /(\d{17,20})/.exec(raw)?.[1] : null;
+      rules.push({ guildId: m[1], channelId: m[2], messageId: m[3], roleId: p.roleId, key: customId ?? strip(raw), react: raw, swap: !!g.swap });
+    }
   }
-  return { rules, bad: rows.length - rules.length };
+  // if two entries point at the same message and disagree, "only one role" wins
+  const swapping = new Set(rules.filter(r => r.swap).map(r => r.messageId));
+  for (const r of rules) r.swap = swapping.has(r.messageId);
+  return { rules, bad };
 }
 
-const emojiKey = e => e.id ?? strip(e.name);
+const badText = bad => `${bad} ${bad === 1 ? 'entry is' : 'entries are'} incomplete or ${bad === 1 ? 'has' : 'have'} an invalid message link`;
 
 async function syncReactions(rules, bad) {
   let err = null;
@@ -34,7 +43,7 @@ async function syncReactions(rules, bad) {
       err ||= `Could not add reaction to message ${r.messageId}: ${e.message}`;
     }
   }
-  status.error = err || (bad ? `${bad} row(s) are incomplete or have an invalid message link` : null);
+  status.error = err || (bad ? badText(bad) : null);
 }
 
 async function onReaction(reaction, user, add) {
@@ -54,7 +63,7 @@ async function onReaction(reaction, user, add) {
   if (!add) { await member.roles.remove(role); return; }
 
   await member.roles.add(role);
-  if (ctx.config.exclusive) {
+  if (rule.swap) {
     for (const other of rules.filter(r => r !== rule && r.roleId !== rule.roleId)) {
       if (member.roles.cache.has(other.roleId)) await member.roles.remove(other.roleId);
       await reaction.message.reactions.cache.find(x => emojiKey(x.emoji) === other.key)?.users.remove(user.id).catch(() => {});
@@ -68,22 +77,27 @@ const onRemove = (r, u) => onReaction(r, u, false).catch(e => ctx?.log('reaction
 export default {
   id: 'reactionRoles',
   name: 'Reaction Roles',
-  description: 'Members get a role by reacting to a message and lose it when they remove the reaction.',
+  description: 'Members get a role by reacting to a message and lose it when they remove the reaction. Add one entry per message, with as many emoji and roles as you like.',
   schema: [
     {
-      key: 'rules', label: 'Reaction rules', type: 'list',
+      key: 'messages', label: 'Messages', type: 'list', default: [],
       fields: [
-        { key: 'messageLink', label: 'Message link', type: 'text', placeholder: 'Right-click message > Copy Message Link' },
-        { key: 'emoji', label: 'Emoji', type: 'text', placeholder: '😀 or a custom emoji' },
-        { key: 'roleId', label: 'Role', type: 'role' },
+        { key: 'link', label: 'Message link', type: 'text', placeholder: 'Right-click the message > Copy Message Link' },
+        { key: 'swap', label: 'Only one role from this message (reacting swaps roles)', type: 'boolean', default: false },
+        {
+          key: 'pairs', label: 'Emoji and role', type: 'list', inline: true, addLabel: '+ Add emoji and role', default: [{}],
+          fields: [
+            { key: 'emoji', label: 'Emoji', type: 'text', placeholder: '😀 or <:name:id>' },
+            { key: 'roleId', label: 'Role', type: 'role' },
+          ],
+        },
       ],
     },
-    { key: 'exclusive', label: 'Only one role per message (reacting swaps roles)', type: 'boolean', default: false },
   ],
   async start(context) {
     ctx = context; client = context.client;
     const { rules, bad } = parseRules(ctx.config);
-    status = { running: true, error: bad ? `${bad} row(s) are incomplete or have an invalid message link` : null };
+    status = { running: true, error: bad ? badText(bad) : null };
     client.on(Events.MessageReactionAdd, onAdd);
     client.on(Events.MessageReactionRemove, onRemove);
     syncReactions(rules, bad); // runs in the background
