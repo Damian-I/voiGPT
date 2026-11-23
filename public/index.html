@@ -20,6 +20,7 @@ button{margin-top:14px;padding:8px 16px;border:0;border-radius:8px;background:va
 button.add,button.rm,button.act{background:transparent;color:var(--fg);border:1px solid var(--bd);margin-top:8px;padding:5px 10px;font-size:13px}
 .lrow{border:1px solid var(--bd);border-radius:8px;padding:4px 10px 10px;margin-top:8px}
 .lrow .lrow{background:rgba(127,127,127,.07)}
+.lrow .fld[hidden]{display:none!important}
 .list.inline>.lrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) auto;gap:8px;align-items:end;padding:2px 8px 8px}
 .list.inline>.lrow>.rm{margin:0}
 .fld>button.add{margin-bottom:2px}
@@ -78,6 +79,26 @@ button.cclear{margin:0;padding:5px 10px;font-size:13px;background:transparent;co
 .dmhead{display:flex;align-items:center;gap:12px;margin-bottom:12px}.dmhead h2{margin:0}
 .dmgrid{display:grid;grid-template-columns:320px 1fr;gap:16px;align-items:start}
 @media(max-width:800px){.dmgrid{grid-template-columns:1fr}}
+.cmdgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:16px;align-items:start}
+@media(max-width:900px){.cmdgrid{grid-template-columns:1fr}}
+.cmdrow{display:block;padding:12px;margin-top:10px}
+.cmdrow .fld>label,.cmdhead .fld>label{margin-top:0}
+.cmdhead{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:10px;align-items:end}
+@media(max-width:600px){.cmdhead{grid-template-columns:1fr}}
+.cmdnamewrap{display:flex;align-items:center;gap:3px}
+.cmdprefix{color:var(--ac);font-weight:700;font-size:16px}
+.cmdnamewrap input{font-weight:600}
+.cmdorigin{display:block;font-size:11px;color:var(--mut);margin-top:4px;word-break:break-word}
+.cmdchecks{display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding-bottom:8px}
+.cmdchecks label{margin:0;color:var(--fg)}
+.cmdtargets{margin:6px 0}
+.cmdtargets>.lrow{display:grid;grid-template-columns:100px minmax(0,1fr) minmax(0,1.2fr) auto;gap:8px;align-items:end;padding:4px 8px 8px}
+.cmdtargets>.lrow>.rm{margin:0}
+.cmdbar{display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap}
+.slashbox{margin-top:10px;padding:10px;border:1px solid var(--bd);border-radius:8px;background:rgba(127,127,127,.05)}
+.slashbox .row{gap:10px;flex-wrap:wrap}
+.invitelink{display:inline-flex;text-decoration:none;color:var(--ac);font-size:13px;font-weight:600}
+.invitelink:hover{text-decoration:underline}
 .dmlist{max-height:640px;overflow:auto}
 .conv{display:flex;gap:10px;align-items:center;width:100%;margin:2px 0 0;padding:8px;background:transparent;color:var(--fg);border:1px solid transparent;border-radius:8px;text-align:left;font-size:14px}
 .conv:hover{border-color:var(--bd)}.conv.on{background:rgba(88,101,242,.16)}
@@ -111,6 +132,18 @@ button.cclear{margin:0;padding:5px 10px;font-size:13px;background:transparent;co
 .egrid button:hover{border-color:var(--ac)}
 .egrid img{width:26px;height:26px;object-fit:contain}
 .egrid p{grid-column:1/-1;margin:4px 0;font-size:13px}
+.egrid button.uni{font-size:22px;line-height:1}
+.epick input,.epick select{margin-bottom:6px}
+.epick .eguild{font-size:13px;padding:5px}
+.emojifield{display:flex;gap:6px;align-items:flex-start;flex-wrap:wrap}
+.emojifield>input{flex:1;min-width:0}
+button.emojibtn{margin:0;padding:6px 10px;flex:none;font-size:16px;background:transparent;color:var(--fg);border:1px solid var(--bd)}
+.emojifield>.pop,.userfield>.pop{flex:1 0 100%}
+.userfield{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.userfield>input{flex:1;min-width:0}
+.userfield .uname{font-size:12px;color:var(--mut);flex:1 0 100%}
+button.userbtn{margin:0;padding:6px 10px;flex:none;font-size:13px;background:transparent;color:var(--fg);border:1px solid var(--bd)}
+.userfield .ulist{max-height:160px}
 .ed img.emoji{height:1.4em;width:1.4em;object-fit:contain;vertical-align:-0.3em}
 </style></head><body><main>
 <h1>Bot Control Panel</h1>
@@ -144,11 +177,18 @@ button.cclear{margin:0;padding:5px 10px;font-size:13px;background:transparent;co
     </div>
   </div>
 </div>
+<div id="pageCommands" hidden>
+  <div class="dmhead"><a class="dmbtn" href="#">← Panel</a><h2>Commands</h2><span id="cmdStatus" class="pill"></span></div>
+  <div class="cmdgrid">
+    <div class="card" id="cmdSettings" data-id="commands"></div>
+    <div class="card" id="cmdList"></div>
+  </div>
+</div>
 </main>
 <script>
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-let editing = false, guilds = [], mods = [];
+let editing = false, guilds = [], mods = [], cmdMsg = null, botInfo = {};
 
 function chanGroups(g, sel, showGuild) {
   let last = null, html = '';
@@ -187,6 +227,8 @@ function fieldBase(f, v, attr) {
     return `<label>${esc(f.label)}</label><div class="colorfield"><input type="color" class="cpick" value="${ok ? esc(v) : '#4e5058'}"><input type="text" ${a} class="chex" value="${esc(v)}" placeholder="#rrggbb"><button type="button" class="cclear">Default</button></div>`;
   }
   if (f.type === 'markdown') return `<label>${esc(f.label)}</label><div class="rte-host" data-channels="${f.channels ? 1 : 0}" data-vars="${esc(JSON.stringify(f.variables || []))}"><textarea ${a} class="rte-src" placeholder="${esc(f.placeholder || '')}">${esc(v)}</textarea></div>`;
+  if (f.type === 'emoji') return `<label>${esc(f.label)}</label><div class="emojifield"><input ${a} type="text" value="${esc(v)}" placeholder="${esc(f.placeholder || '😀 or <:name:id>')}"><button type="button" class="emojibtn" title="Pick an emoji">😀</button></div>`;
+  if (f.type === 'user') return `<label>${esc(f.label)}</label><div class="userfield"><input ${a} type="text" value="${esc(v)}" placeholder="Search a name or paste a user ID"><button type="button" class="userbtn" title="Find a member">Find</button>${v && memberCache.get(String(v))?.name ? `<small class="uname">${esc(memberCache.get(String(v)).name)}</small>` : ''}<div class="pop userpop" hidden><small class="userver"></small><input class="usearch" placeholder="Type a name to search this server…"><div class="alist ulist"></div></div></div>`;
   if (f.type === 'boolean') return `<label class="chk"><input type="checkbox" ${a} ${v ? 'checked' : ''}> ${esc(f.label)}</label>`;
   if (f.type === 'channel' || f.type === 'role') return `<label>${esc(f.label)}</label><select ${a}>${grouped(f.type, v)}</select>`;
   if (f.type === 'select') return `<label>${esc(f.label)}</label><select ${a}>${f.options.map(o => `<option ${o === v ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
@@ -198,13 +240,94 @@ function fieldBase(f, v, attr) {
   return `<label>${esc(f.label)}</label><input ${a} type="${t}" value="${esc(v)}" placeholder="${esc(f.placeholder || '')}">`;
 }
 
+async function saveCommandsPage() {
+  const setMsg = (text, kind = '') => {
+    cmdMsg = kind ? { text, kind } : null;
+    const out = $('#cmdMsg');
+    if (out) { out.className = 'amsg ' + kind; out.textContent = text; }
+  };
+  setMsg('Saving…');
+  const page = $('#pageCommands');
+  const body = {};
+  page.querySelectorAll('[data-k]').forEach(el => { body[el.dataset.k] = el.type === 'checkbox' ? el.checked : el.value; });
+  page.querySelectorAll('[data-list]').forEach(l => { if (!l.closest('.lrow')) body[l.dataset.list] = collectList(l); });
+  try {
+    const r = await fetch('/api/modules/commands', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const j = await r.json().catch(() => ({}));
+    setMsg(r.ok ? 'Saved.' : (j.error || 'Failed'), r.ok ? 'ok' : 'err');
+    editing = false; load();
+  } catch (e) { setMsg('Could not reach the bot: ' + e.message, 'err'); }
+}
+
+function renderCommandsPage() {
+  const m = mods.find(x => x.id === 'commands');
+  if (!m) { $('#cmdSettings').innerHTML = '<p>Loading…</p>'; $('#cmdList').innerHTML = ''; return; }
+  const c = m.config, s = m.status || {};
+  const live = !!c.enabled;
+  const pill = $('#cmdStatus');
+  pill.textContent = live ? (s.error ? 'ENABLED · CHECK' : 'ENABLED') : 'DISABLED';
+  pill.className = 'pill' + (live && !s.error ? ' live' : '');
+
+  const globalFields = m.schema.filter(f => f.key !== 'commands');
+  const slash = s.slash || {};
+  const slashHtml = `<div class="slashbox">
+    <div class="row"><b>Slash commands (/)</b><small>${c.slashCommands === false ? 'OFF' : `${esc(String(slash.guilds ?? 0))} server(s) · ${esc(String(slash.count ?? 0))} commands`}</small></div>
+    <p class="hint">${slash.error && c.slashCommands !== false ? esc(slash.error) : 'Type / in Discord to see these names and help text. Admins-only commands are hidden from the menu for members without Discord Administrator; role/person access still applies when a command runs. Changes appear after Save, or use Refresh.'}</p>
+    ${botInfo.invite ? `<a class="invitelink" href="${esc(botInfo.invite)}" target="_blank" rel="noopener noreferrer">Invite bot with / support →</a>` : ''}
+  </div>`;
+  $('#cmdSettings').innerHTML = `
+    <div class="cmdbar"><h2>Settings</h2><label class="chk" style="margin:0"><input type="checkbox" data-k="enabled" ${c.enabled ? 'checked' : ''}> Enabled</label></div>
+    ${globalFields.map(f => field(f, c[f.key])).join('')}
+    ${slashHtml}
+    ${s.error ? `<div class="err">${esc(s.error)}</div>` : ''}
+    <button type="button" id="cmdSave" class="save">Save commands</button>
+    ${(m.actions || []).map(a => `<button type="button" class="act" data-a="${a.id}" style="margin-left:6px">${esc(a.label)}</button>`).join('')}
+    <div id="cmdMsg" class="amsg"></div>`;
+  if (cmdMsg) { const out = $('#cmdMsg'); out.className = 'amsg ' + cmdMsg.kind; out.textContent = cmdMsg.text; }
+
+  const saved = Array.isArray(c.commands) ? c.commands : [];
+  const info = Array.isArray(s.commands) ? s.commands : [];
+  const cmdFields = (m.schema.find(f => f.key === 'commands') || {}).fields || [];
+  const targetField = cmdFields.find(f => f.key === 'targets') || { fields: [] };
+  const commandRow = i => {
+    const row = saved.find(r => String(r?.base || r?.name || '').toLowerCase() === i.name) || {};
+    const name = row.name ?? i.name;
+    const isMod = ['mute', 'unmute', 'kick', 'ban', 'unban'].includes(i.name);
+    const targets = Array.isArray(row.targets) ? row.targets : [];
+    return `<div class="lrow cmdrow">
+      <input type="hidden" data-sub="base" value="${esc(i.name)}">
+      <div class="cmdhead">
+        <div class="fld"><label>Command name</label><div class="cmdnamewrap"><span class="cmdprefix">${esc(String(c.prefix || '?'))}</span><input type="text" data-sub="name" value="${esc(name)}" placeholder="${esc(i.name)}"></div><small class="cmdorigin">Original: <b>${esc(i.name)}</b>${i.usage ? ` · ${esc(i.usage)}` : ''}</small></div>
+        <div class="fld">${field({ key: 'aliases', label: 'Aliases (comma separated)', type: 'text', placeholder: 'e.g. av, pic' }, row.aliases || '', 'data-sub')}</div>
+        <div class="fld cmdchecks">
+          ${field({ key: 'enabled', label: 'Enabled', type: 'boolean', default: true }, row.enabled ?? true, 'data-sub')}
+          ${field({ key: 'adminOnly', label: 'Admins only', type: 'boolean', default: isMod }, row.adminOnly ?? isMod, 'data-sub')}
+        </div>
+      </div>
+      <div class="fld">${field({ key: 'description', label: 'Help text', type: 'text', default: i.description }, row.description ?? i.description, 'data-sub')}</div>
+      <div class="fld">
+        <label>Who can use <small>(blank = global allowed list)</small></label>
+        <div class="list cmdtargets" data-list="targets" data-fields="${esc(JSON.stringify(targetField.fields))}">${targets.map(t => rowHtml(targetField, t)).join('')}</div>
+        <button type="button" class="add" data-add="targets">+ Add role/user</button>
+      </div>
+    </div>`;
+  };
+  $('#cmdList').innerHTML = `
+    <div class="cmdbar"><h2>Commands</h2><small>${info.length} available</small></div>
+    <p class="hint">Rename a command or add aliases. <b>Admins only</b> keeps it restricted — untick it and add roles/people below to let others use it. No roles/people falls back to the global allowed list.</p>
+    <div class="list" data-list="commands" data-fields="${esc(JSON.stringify(cmdFields))}">${info.map(commandRow).join('') || '<p>No commands reported by the bot yet.</p>'}</div>`;
+  initEditors($('#cmdSettings')); initEditors($('#cmdList'));
+  syncTargetFields($('#pageCommands'));
+}
+
 function render(state) {
   const b = state.bot;
+  botInfo = b;
   sendEd.setHeader((b.tag || 'Bot').split('#')[0]);
-  $('#bot').innerHTML = `<div class="row"><h2>${b.ready ? esc(b.tag) : 'Connecting…'}</h2><span class="barRight"><a class="dmbtn" href="#dms">✉ DMs${b.dmUnread ? ` <span class="badge">${b.dmUnread}</span>` : ''}</a><span class="pill">${b.ready ? `${b.guilds} server(s) · ${b.ping}ms` : 'offline'}</span></span></div>`;
+  $('#bot').innerHTML = `<div class="row"><h2>${b.ready ? esc(b.tag) : 'Connecting…'}</h2><span class="barRight"><a class="dmbtn" href="#commands">⚙ Commands</a><a class="dmbtn" href="#dms">✉ DMs${b.dmUnread ? ` <span class="badge">${b.dmUnread}</span>` : ''}</a><span class="pill">${b.ready ? `${b.guilds} server(s) · ${b.ping}ms` : 'offline'}</span></span></div>`;
   mods = state.modules;
   if (editing) return;
-  $('#mods').innerHTML = mods.map(m => {
+  $('#mods').innerHTML = mods.filter(m => m.id !== 'commands').map(m => {
     const s = m.status;
     return `<div class="card" data-id="${m.id}">
       <div class="row"><h2>${esc(m.name)}</h2>
@@ -217,31 +340,122 @@ function render(state) {
     </div>`;
   }).join('');
   initEditors($('#mods'));
+  syncTargetFields($('#mods'));
   refreshPreviews();
   observeCards();
+  if (!$('#pageCommands').hidden) renderCommandsPage();
 }
 
-document.addEventListener('focusin', e => { if (e.target.closest('#mods')) editing = true; });
+function openEmojiField(btn) {
+  const wrap = btn.parentElement;
+  let p = wrap._emojiPicker;
+  if (!p) {
+    p = wrap._emojiPicker = new EmojiPicker(wrap, {
+      guildId: () => $('#g').value || guilds[0]?.id,
+      onPick: token => {
+        const input = wrap.querySelector('input');
+        input.value = token;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        const row = wrap.closest('.lrow'); if (row) updateDpv(row);
+      },
+    });
+  }
+  document.querySelectorAll('.emojipick:not([hidden])').forEach(x => { if (x !== p.pop) x.hidden = true; });
+  document.querySelectorAll('.userpop:not([hidden])').forEach(x => { x.hidden = true; });
+  p.toggle();
+}
+
+function openUserField(btn) {
+  const wrap = btn.parentElement;
+  const pop = wrap.querySelector('.userpop');
+  const search = pop.querySelector('.usearch'), list = pop.querySelector('.ulist');
+  const input = wrap.querySelector('input[data-k],input[data-sub]');
+  if (!pop.dataset.ready) {
+    pop.dataset.ready = '1'; pop.req = 0;
+    let t;
+    search.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => searchUserField(pop, search.value.trim()), 250); });
+    list.addEventListener('mousedown', e => e.preventDefault());
+    list.addEventListener('click', e => {
+      const m = e.target.closest('button[data-id]'); if (!m) return;
+      input.value = m.dataset.id;
+      let lab = wrap.querySelector('.uname');
+      if (!lab) { lab = document.createElement('small'); lab.className = 'uname'; wrap.insertBefore(lab, pop); }
+      lab.textContent = m.dataset.name;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      pop.hidden = true;
+    });
+  }
+  document.querySelectorAll('.emojipick:not([hidden])').forEach(x => { x.hidden = true; });
+  document.querySelectorAll('.userpop:not([hidden])').forEach(x => { if (x !== pop) x.hidden = true; });
+  pop.hidden = !pop.hidden;
+  if (!pop.hidden) {
+    pop.querySelector('.userver').textContent = guilds.find(g => g.id === panelGuildId())?.name || 'No server selected';
+    searchUserField(pop, search.value.trim());
+    search.focus();
+  }
+}
+
+async function searchUserField(pop, query) {
+  const list = pop.querySelector('.ulist'), id = ++pop.req, gid = panelGuildId();
+  if (!gid) { list.innerHTML = '<p>No server selected.</p>'; return; }
+  list.innerHTML = '<p>Searching…</p>';
+  try {
+    const people = await fetchMembers(gid, query);
+    if (id !== pop.req) return;
+    list.innerHTML = people.length ? people.map(memberButton).join('') : memberListEmpty(query, '');
+  } catch (e) {
+    if (id !== pop.req) return;
+    list.innerHTML = memberListEmpty(query, 'Could not search people: ' + e.message);
+  }
+}
+
+// Access rows pick one kind of target; show only the matching field.
+function syncTargetFields(root = document) {
+  root.querySelectorAll('[data-sub="targetType"],[data-k="targetType"]').forEach(sel => {
+    const row = sel.closest('.lrow'); if (!row) return;
+    const user = sel.value === 'user';
+    const roleWrap = row.querySelector('[data-sub="roleId"],[data-k="roleId"]')?.closest('.fld');
+    const userWrap = row.querySelector('[data-sub="userId"],[data-k="userId"]')?.closest('.fld');
+    if (roleWrap) roleWrap.hidden = user;
+    if (userWrap) userWrap.hidden = !user;
+  });
+}
+document.addEventListener('change', e => {
+  if (e.target.matches('[data-sub="targetType"],[data-k="targetType"]')) syncTargetFields(e.target.closest('.lrow') || document);
+});
+
+document.addEventListener('focusin', e => { if (e.target.closest('#mods, #pageCommands')) editing = true; });
 document.addEventListener('click', async e => {
   const b = e.target.closest('button');
-  if (!b || !b.closest('#mods')) return;
+  if (!b) return;
+  const inMods = !!b.closest('#mods'), inCmds = !!b.closest('#pageCommands');
+  if (!inMods && !inCmds) return;
   const card = b.closest('.card');
+  if (inCmds && b.id === 'cmdSave') { await saveCommandsPage(); return; }
+  if (b.classList.contains('emojibtn')) { editing = true; openEmojiField(b); return; }
+  if (b.classList.contains('userbtn')) { editing = true; openUserField(b); return; }
   if (b.classList.contains('rm')) { editing = true; b.closest('.lrow').remove(); return; }
   if (b.classList.contains('add')) {
     editing = true;
     const list = b.previousElementSibling;   // the list this button belongs to (works for lists inside rows too)
     list.insertAdjacentHTML('beforeend', rowHtml({ fields: JSON.parse(list.dataset.fields) }));
     initEditors(card);
+    syncTargetFields(card);
     refreshPreviews();
     return;
   }
   if (b.classList.contains('act')) {
-    const out = card.querySelector('.amsg'); out.className = 'amsg'; out.textContent = 'Sending…';
+    const out = card.querySelector('.amsg');
+    const actMsg = (text, kind = '') => {
+      out.className = 'amsg ' + kind; out.textContent = text;
+      if (inCmds) cmdMsg = kind ? { text, kind } : null;
+    };
+    actMsg('Sending…');
     try {
       const r = await fetch(`/api/modules/${card.dataset.id}/actions/${b.dataset.a}`, { method: 'POST' });
       const j = await r.json().catch(() => ({}));
-      out.className = 'amsg ' + (r.ok ? 'ok' : 'err'); out.textContent = r.ok ? j.message : (j.error || 'Failed');
-    } catch (e) { out.className = 'amsg err'; out.textContent = 'Could not reach the bot: ' + e.message; }
+      actMsg(r.ok ? j.message : (j.error || 'Failed'), r.ok ? 'ok' : 'err');
+    } catch (e) { actMsg('Could not reach the bot: ' + e.message, 'err'); }
     return;
   }
   if (!b.classList.contains('save')) return;
@@ -298,6 +512,18 @@ $('#sendBtn').addEventListener('click', async () => {
 
 /* ================= Discord markdown <-> HTML (shared by every message editor) ================= */
 const memberCache = new Map();
+
+/* shared member lookup — the editor's People tab and the access-list user fields use the same code */
+async function fetchMembers(guildId, query) {
+  const r = await fetch(`/api/members?guildId=${encodeURIComponent(guildId)}&q=${encodeURIComponent(query)}`);
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || 'Search failed');
+  j.forEach(m => memberCache.set(m.id, m));
+  return j;
+}
+const memberButton = m => `<button type="button" data-id="${esc(m.id)}" data-name="${esc(m.name)}" data-tok="${esc('<@' + m.id + '>')}">${m.avatar ? `<img src="${esc(m.avatar)}" alt="">` : ''}<span>${esc(m.name)}</span><small>${esc(m.user)}</small></button>`;
+const memberListEmpty = (query, err) => `<p>${err ? esc(err) : query ? 'No one found.' : 'Type a name to search this server.'}</p>`;
+const panelGuildId = () => $('#g').value || guilds[0]?.id || '';
 
 function mdInline(s, ph) {
   const st = [];
@@ -417,6 +643,119 @@ function nodeMd(c) {
 
 const htmlToMd = root => kidsMd(root).replace(/\n+$/, '');
 
+/* ================= Emoji picker (shared by editors and plain fields) =================
+   Server emojis come from /api/guilds; the Unicode list is local so there is no frontend dependency.
+   Each picker appends its popup to `anchor`, calls onPick(token, meta), and remembers picks in localStorage. */
+const RECENT_KEY = 'voi.recentEmojis';
+const UNICODE_EMOJIS = [
+  ['😀', 'grin smile happy'], ['😃', 'smile happy'], ['😄', 'smile laugh'], ['😁', 'beam grin'],
+  ['😆', 'laugh squint'], ['😅', 'sweat smile'], ['🤣', 'rofl laugh'], ['😂', 'joy laugh tears'],
+  ['🙂', 'slight smile'], ['🙃', 'upside down silly'], ['😉', 'wink'], ['😊', 'blush smile'],
+  ['😍', 'heart eyes love'], ['🥰', 'love hearts smile'], ['😘', 'kiss'], ['😚', 'kiss closed eyes'],
+  ['😋', 'yum tongue'], ['😜', 'tongue wink'], ['🤪', 'zany silly'], ['😝', 'tongue squint'],
+  ['🤗', 'hug'], ['🤔', 'thinking hmm'], ['🤨', 'raised eyebrow suspicious'], ['🧐', 'monocle inspect'],
+  ['😎', 'sunglasses cool'], ['🥳', 'party celebrate'], ['😏', 'smirk'], ['😒', 'unamused meh'],
+  ['😞', 'disappointed'], ['😔', 'pensive sad'], ['😢', 'cry tear'], ['😭', 'sob crying'],
+  ['😤', 'triumph huff'], ['😡', 'angry mad'], ['🤬', 'cursing angry'], ['😱', 'scream shock'],
+  ['😨', 'fear scared'], ['🤯', 'mind blown'], ['🥺', 'pleading puppy'], ['😳', 'flushed surprised'],
+  ['😶', 'no mouth silent'], ['🤐', 'zipper mouth'], ['😷', 'mask sick'], ['🤒', 'thermometer sick'],
+  ['🤕', 'bandage hurt'], ['🤧', 'sneeze sick'], ['🤢', 'nauseated'], ['💀', 'skull dead'],
+  ['👻', 'ghost boo'], ['🤖', 'robot bot'], ['❤️', 'red heart love'], ['🧡', 'orange heart'],
+  ['💛', 'yellow heart'], ['💚', 'green heart'], ['💙', 'blue heart'], ['💜', 'purple heart'],
+  ['🤍', 'white heart'], ['🖤', 'black heart'], ['💔', 'broken heart'], ['💕', 'two hearts'],
+  ['💞', 'revolving hearts'], ['💖', 'sparkling heart'], ['💗', 'growing heart'], ['💘', 'cupid heart'],
+  ['💝', 'gift heart'], ['✨', 'sparkles shine'], ['⭐', 'star'], ['🌟', 'glowing star'],
+  ['💫', 'dizzy star'], ['🔥', 'fire lit'], ['💥', 'boom collision'], ['💯', 'hundred perfect'],
+  ['✅', 'check yes done'], ['❌', 'cross no wrong'], ['⚠️', 'warning caution'], ['🚫', 'ban no'],
+  ['👍', 'thumbs up yes'], ['👎', 'thumbs down no'], ['👏', 'clap applause'], ['🙌', 'raised hands'],
+  ['🤝', 'handshake deal'], ['💪', 'muscle strong'], ['🙏', 'pray thanks please'], ['👀', 'eyes look'],
+  ['🔔', 'bell ping'], ['🔕', 'bell off'], ['🎉', 'tada party'], ['🎊', 'confetti party'],
+  ['🎈', 'balloon'], ['🍕', 'pizza'], ['🍔', 'burger'], ['☕', 'coffee tea'],
+  ['🎮', 'game controller'], ['🎧', 'headphones music'], ['💻', 'laptop computer'], ['📌', 'pin'],
+  ['📣', 'megaphone announce'], ['📢', 'loudspeaker announce'], ['🔗', 'link'], ['🏆', 'trophy win'],
+  ['🥇', 'gold medal first'], ['🥈', 'silver medal'], ['🥉', 'bronze medal'], ['⚽', 'football soccer'],
+  ['🏀', 'basketball'], ['⚡', 'zap lightning'], ['🌈', 'rainbow'], ['🌙', 'moon night'],
+  ['☀️', 'sun sunny'], ['❄️', 'snow cold'], ['🍀', 'clover luck'], ['🌸', 'blossom flower'],
+  ['🌹', 'rose flower'], ['🐱', 'cat'], ['🐶', 'dog'], ['🦊', 'fox'],
+  ['🐼', 'panda'], ['🐸', 'frog'], ['👑', 'crown king'], ['🚀', 'rocket launch'],
+  ['💤', 'sleep zzz'], ['🫡', 'salute'], ['🫠', 'melting'], ['🫶', 'heart hands'],
+  ['🤌', 'pinched fingers'], ['🧠', 'brain smart'], ['👾', 'alien game'], ['🎵', 'music note'],
+  ['🎶', 'music notes'], ['⏰', 'alarm clock'], ['⏳', 'hourglass waiting'], ['🔒', 'lock locked'],
+  ['🔓', 'unlock'], ['📝', 'memo note'], ['💬', 'speech bubble chat'], ['🧩', 'puzzle'],
+  ['🛠️', 'tools repair'], ['⚙️', 'gear settings'], ['🦄', 'unicorn'], ['🌊', 'wave ocean'],
+  ['🎁', 'gift present'], ['🕊️', 'dove peace'], ['💐', 'bouquet flowers'], ['🍰', 'cake'],
+  ['🍩', 'donut'], ['🍿', 'popcorn'], ['🧋', 'boba tea'],
+];
+
+const recentEmojis = () => { try { const v = JSON.parse(store.get(RECENT_KEY) || '[]'); return Array.isArray(v) ? v.slice(0, 48) : []; } catch { return []; } };
+const customEmojiToken = e => `<${e.animated ? 'a' : ''}:${e.name}:${e.id}>`;
+function customEmojiBtn(e) {
+  const token = e.token || customEmojiToken(e);
+  return `<button type="button" data-tok="${esc(token)}" data-name="${esc(e.name)}" data-id="${esc(e.id)}" data-anim="${e.animated ? 1 : 0}" title=":${esc(e.name)}:"><img src="https://cdn.discordapp.com/emojis/${e.id}.${e.animated ? 'gif' : 'webp'}?size=48" alt=""></button>`;
+}
+
+class EmojiPicker {
+  constructor(anchor, o = {}) {
+    this.anchor = anchor; this.o = o;
+    this.tab = 'server'; this.selected = null;
+    this.pop = document.createElement('div');
+    this.pop.className = 'pop epick';
+    this.pop.hidden = true;
+    this.pop.innerHTML = `
+      <div class="tabs">
+        <button type="button" class="tb on" data-et="server">Server</button>
+        <button type="button" class="tb" data-et="unicode">Unicode</button>
+        <button type="button" class="tb" data-et="recent">Recent</button>
+      </div>
+      <select class="eguild" title="Server"></select>
+      <input class="esearch" placeholder="Search emojis…">
+      <div class="egrid"></div>`;
+    anchor.appendChild(this.pop);
+    this.q = s => this.pop.querySelector(s);
+    this.q('.egrid').addEventListener('mousedown', e => e.preventDefault());
+    this.q('.tabs').addEventListener('click', e => {
+      const b = e.target.closest('[data-et]'); if (!b) return;
+      this.tab = b.dataset.et; this.q('.esearch').value = ''; this.render(); this.q('.esearch').focus();
+    });
+    this.q('.esearch').addEventListener('input', () => this.render());
+    this.q('.eguild').addEventListener('change', e => { this.selected = e.target.value; this.render(); this.q('.esearch').focus(); });
+    this.q('.egrid').addEventListener('click', e => {
+      const b = e.target.closest('button[data-tok]'); if (!b) return;
+      const meta = { token: b.dataset.tok, name: b.dataset.name, id: b.dataset.id || '', animated: b.dataset.anim === '1' };
+      store.set(RECENT_KEY, JSON.stringify([meta, ...recentEmojis().filter(x => x.token !== meta.token)].slice(0, 48)));
+      this.o.onPick?.(meta.token, meta);
+      if (this.o.keepOpen) this.q('.esearch').focus(); else this.close();
+    });
+  }
+  guildId() { return this.selected || (this.o.guildId ? this.o.guildId() : ($('#g').value || guilds[0]?.id)); }
+  fillGuilds() {
+    const sel = this.q('.eguild'), id = this.guildId();
+    sel.innerHTML = guilds.map(g => `<option value="${g.id}">${esc(g.name)}</option>`).join('') || '<option value="">No servers</option>';
+    if (id && guilds.some(g => g.id === id)) sel.value = id;
+  }
+  open() { this.fillGuilds(); this.pop.hidden = false; this.render(); this.q('.esearch').focus(); }
+  close() { this.pop.hidden = true; }
+  toggle() { this.pop.hidden ? this.open() : this.close(); }
+  refresh() { if (!this.pop.hidden) { this.fillGuilds(); this.render(); } }
+  render() {
+    this.pop.querySelectorAll('[data-et]').forEach(b => b.classList.toggle('on', b.dataset.et === this.tab));
+    this.q('.eguild').hidden = this.tab !== 'server';
+    const q = this.q('.esearch').value.trim().toLowerCase();
+    let html = '';
+    if (this.tab === 'server') {
+      const list = (guilds.find(g => g.id === this.guildId())?.emojis || []).filter(e => !q || e.name.toLowerCase().includes(q));
+      html = list.length ? list.map(customEmojiBtn).join('') : '<p>No custom emojis found for this server.</p>';
+    } else if (this.tab === 'unicode') {
+      const list = UNICODE_EMOJIS.filter(([ch, kw]) => !q || kw.includes(q) || ch === q);
+      html = list.length ? list.map(([ch, kw]) => `<button type="button" class="uni" data-tok="${esc(ch)}" data-name="${esc(kw.split(' ')[0])}" title="${esc(kw)}">${esc(ch)}</button>`).join('') : '<p>No emoji found.</p>';
+    } else {
+      const list = recentEmojis().filter(m => !q || String(m.name || '').toLowerCase().includes(q) || String(m.token || '').includes(q));
+      html = list.length ? list.map(m => m.id ? customEmojiBtn(m) : `<button type="button" class="uni" data-tok="${esc(m.token)}" data-name="${esc(m.name)}" title="${esc(m.name)}">${esc(m.token)}</button>`).join('') : '<p>Pick an emoji and it will show up here.</p>';
+    }
+    this.q('.egrid').innerHTML = html;
+  }
+}
+
 /* ================= RichEditor: the one reusable message editor =================
    new RichEditor(hostElement, options)
    - hostElement may contain a <textarea>; that textarea holds the Discord markdown (and keeps any data-k / data-sub
@@ -424,7 +763,7 @@ const htmlToMd = root => kidsMd(root).replace(/\n+$/, '');
    - options: variables [{key,label,sample}] adds "Insert" chips for placeholders (sample '$server' = the server name),
               mentions: () => bool  adds an @ button that is only usable while the function returns true,
               compact, placeholder, onSubmit (Ctrl+Enter), header (text above the editor) */
-const RTE_BTNS = [['bold', '<b>B</b>', 'Bold (Ctrl+B)'], ['italic', '<i>I</i>', 'Italic (Ctrl+I)'], ['underline', '<u>U</u>', 'Underline (Ctrl+U)'], ['strike', '<s>S</s>', 'Strikethrough'], ['spoiler', 'Spoiler', 'Spoiler'], ['code', 'Code', 'Inline code'], ['codeblock', 'Block', 'Code block'], ['quote', 'Quote', 'Quote'], ['list', 'List', 'Bullet list'], ['heading', 'H', 'Heading'], ['link', 'Link', 'Link'], ['emoji', '😀', 'Server emojis']];
+const RTE_BTNS = [['bold', '<b>B</b>', 'Bold (Ctrl+B)'], ['italic', '<i>I</i>', 'Italic (Ctrl+I)'], ['underline', '<u>U</u>', 'Underline (Ctrl+U)'], ['strike', '<s>S</s>', 'Strikethrough'], ['spoiler', 'Spoiler', 'Spoiler'], ['code', 'Code', 'Inline code'], ['codeblock', 'Block', 'Code block'], ['quote', 'Quote', 'Quote'], ['list', 'List', 'Bullet list'], ['heading', 'H', 'Heading'], ['link', 'Link', 'Link'], ['emoji', '😀', 'Pick an emoji']];
 
 class RichEditor {
   constructor(host, o = {}) {
@@ -437,7 +776,6 @@ class RichEditor {
     host.innerHTML = `
       <div class="tools">${RTE_BTNS.map(([c, l, t]) => `<button type="button" class="tb" data-c="${c}" title="${t}">${l}</button>`).join('')}${o.mentions ? '<button type="button" class="tb" data-c="mention" title="Mention a role or person">@</button>' : ''}${o.channels ? '<button type="button" class="tb" data-c="channel" title="Link a channel">#</button>' : ''}</div>
       ${this.vars.length ? `<div class="vars"><span>Insert:</span>${this.vars.map(v => `<button type="button" class="tb var" data-v="${esc(v.key)}" title="{${esc(v.key)}}">${esc(v.label)}</button>`).join('')}</div>` : ''}
-      <div class="pop epop" hidden><input class="esearch" placeholder="Search this server's emojis"><div class="egrid"></div></div>
       <div class="pop apop" hidden><div class="tabs"><button type="button" class="tb on" data-t="roles">Roles</button><button type="button" class="tb" data-t="people">People</button></div><input class="asearch" placeholder="Search…"><div class="alist"></div></div>
       <div class="pop cpop" hidden><input class="csearch" placeholder="Search channels"><div class="alist clist"></div></div>
       <div class="pvhead" hidden></div>
@@ -450,6 +788,7 @@ class RichEditor {
     this.q = s => host.querySelector(s);
     this.q('.slot').appendChild(this.src);
     this.ed = this.q('.ed'); this.ed.rte = this;
+    this.emoji = new EmojiPicker(host, { guildId: () => this.guildId(), keepOpen: true, onPick: token => this.insertAtCaret(mdInline(token)) });
     this.lastGuild = this.guild()?.name || '';
     this.bind();
     this.fillChanSelect(); this.toEd(); this.gate();
@@ -483,7 +822,7 @@ class RichEditor {
 
   refresh() {   // called when the server list/selection changes
     this.people = []; this.peopleErr = ''; this.req++;
-    if (!this.q('.epop').hidden) this.renderEmojis();
+    this.emoji.refresh();
     if (!this.q('.cpop').hidden) this.renderChannels();
     this.fillChanSelect();
     if (this.o.mentions && !this.q('.apop').hidden) { this.renderMentions(); if (this.tab === 'people') this.loadPeople(); }
@@ -520,13 +859,6 @@ class RichEditor {
     ed.addEventListener('keydown', e => {
       if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && this.o.onSubmit) { e.preventDefault(); this.o.onSubmit(); }
     });
-    const eg = this.q('.egrid');
-    eg.addEventListener('mousedown', e => e.preventDefault());
-    eg.addEventListener('click', e => {
-      const b = e.target.closest('button');
-      if (b) this.insertAtCaret(mdInline(`<${b.dataset.a === '1' ? 'a' : ''}:${b.dataset.n}:${b.dataset.id}>`));
-    });
-    this.q('.esearch').addEventListener('input', () => this.renderEmojis());
     this.q('.chansel')?.addEventListener('change', e => {
       const id = e.target.value;
       if (!id) return;
@@ -626,17 +958,16 @@ class RichEditor {
         break;
       }
       case 'emoji': {
-        const pop = this.q('.epop'); this.q('.apop').hidden = true; this.q('.cpop').hidden = true; pop.hidden = !pop.hidden;
-        if (!pop.hidden) { this.renderEmojis(); this.q('.esearch').focus(); }
+        this.q('.apop').hidden = true; this.q('.cpop').hidden = true; this.emoji.toggle();
         break;
       }
       case 'channel': {
-        const pop = this.q('.cpop'); this.q('.epop').hidden = true; this.q('.apop').hidden = true; pop.hidden = !pop.hidden;
+        this.emoji.close(); const pop = this.q('.cpop'); this.q('.apop').hidden = true; pop.hidden = !pop.hidden;
         if (!pop.hidden) { this.renderChannels(); this.q('.csearch').focus(); }
         break;
       }
       case 'mention': {
-        const pop = this.q('.apop'); this.q('.epop').hidden = true; this.q('.cpop').hidden = true; pop.hidden = !pop.hidden;
+        this.emoji.close(); const pop = this.q('.apop'); this.q('.cpop').hidden = true; pop.hidden = !pop.hidden;
         if (!pop.hidden) { this.renderMentions(); if (this.tab === 'people') this.loadPeople(); this.q('.asearch').focus(); }
         break;
       }
@@ -667,14 +998,6 @@ class RichEditor {
     this.q('.clist').innerHTML = html || '<p>No channels found.</p>';
   }
 
-  renderEmojis() {
-    const q = this.q('.esearch').value.trim().toLowerCase();
-    const list = (this.guild()?.emojis || []).filter(e => !q || e.name.toLowerCase().includes(q));
-    this.q('.egrid').innerHTML = list.length
-      ? list.map(e => `<button type="button" data-id="${e.id}" data-n="${esc(e.name)}" data-a="${e.animated ? 1 : 0}" title=":${esc(e.name)}:"><img src="https://cdn.discordapp.com/emojis/${e.id}.${e.animated ? 'gif' : 'webp'}?size=48" alt=""></button>`).join('')
-      : '<p>No custom emojis found for this server.</p>';
-  }
-
   renderMentions() {
     const q = this.q('.asearch').value.trim().toLowerCase();
     this.host.querySelectorAll('.apop .tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === this.tab));
@@ -686,8 +1009,8 @@ class RichEditor {
       html = items.map(r => `<button type="button" data-tok="${esc(r.tok)}" class="${r.dim ? 'dim' : ''}" title="${r.dim ? 'Not mentionable: the bot needs the Mention All Roles permission' : ''}"><span style="color:${esc(r.color || 'inherit')}">@${esc(r.name)}</span></button>`).join('');
       if (!html) html = '<p>No matching roles.</p>';
     } else {
-      html = this.people.map(m => `<button type="button" data-tok="${esc('<@' + m.id + '>')}">${m.avatar ? `<img src="${esc(m.avatar)}" alt="">` : ''}<span>${esc(m.name)}</span><small>${esc(m.user)}</small></button>`).join('');
-      if (!html) html = '<p>' + (this.peopleErr ? esc(this.peopleErr) : q ? 'No one found.' : 'Type a name to search this server.') + '</p>';
+      html = this.people.map(memberButton).join('');
+      if (!html) html = memberListEmpty(q, this.peopleErr);
     }
     this.q('.alist').innerHTML = html;
   }
@@ -695,12 +1018,9 @@ class RichEditor {
   async loadPeople() {
     const id = ++this.req;
     try {
-      const r = await fetch(`/api/members?guildId=${encodeURIComponent(this.guildId())}&q=${encodeURIComponent(this.q('.asearch').value.trim())}`);
-      const j = await r.json();
+      const j = await fetchMembers(this.guildId(), this.q('.asearch').value.trim());
       if (id !== this.req) return;
-      if (!r.ok) throw new Error(j.error || 'Search failed');
       this.people = j; this.peopleErr = '';
-      j.forEach(m => memberCache.set(m.id, m));
     } catch (e) { if (id !== this.req) return; this.people = []; this.peopleErr = 'Could not search people: ' + e.message; }
     this.renderMentions();
   }
@@ -718,6 +1038,13 @@ document.addEventListener('click', e => {
     if (p.contains(e.target)) return;
     const btn = e.target.closest('[data-c=emoji],[data-c=mention],[data-c=channel]');
     if (btn && btn.closest('.rte') === p.closest('.rte')) return;
+    p.hidden = true;
+  });
+  document.querySelectorAll('.emojifield .emojipick:not([hidden]), .userfield .userpop:not([hidden])').forEach(p => {
+    if (p.contains(e.target)) return;
+    const wrap = p.parentElement;
+    if (e.target.closest('.emojibtn') === wrap?.querySelector('.emojibtn')) return;
+    if (e.target.closest('.userbtn') === wrap?.querySelector('.userbtn')) return;
     p.hidden = true;
   });
 });
@@ -758,7 +1085,7 @@ function updateDpv(row) {
     const c = /^#?[0-9a-f]{6}$/i.test(color) ? '#' + color.replace('#', '') : '';
     const pic = !img ? '' : /\{avatar\}/.test(img) ? '<div class="dimg avatar">their avatar</div>'
       : /^https?:\/\/\S+$/i.test(img) ? `<img class="dimg" src="${esc(img)}" alt="">` : '<div class="dimg avatar">not a valid link</div>';
-    html += `<div class="dembed"${c ? ` style="border-left-color:${c}"` : ''}>${title ? `<div class="dt">${esc(sub(title))}</div>` : ''}${desc ? `<div class="dd">${mdToHtml(fillSample(desc))}</div>` : ''}${pic}</div>`;
+    html += `<div class="dembed"${c ? ` style="border-left-color:${c}"` : ''}>${title ? `<div class="dt">${mdInline(sub(title))}</div>` : ''}${desc ? `<div class="dd">${mdToHtml(fillSample(desc))}</div>` : ''}${pic}</div>`;
   }
   el.innerHTML = html ? '<div class="dlabel">Preview</div>' + html : '';
 }
@@ -780,7 +1107,10 @@ document.addEventListener('click', e => {
   const b = e.target.closest?.('.cclear');
   if (b) { const tx = b.parentElement.querySelector('.chex'); tx.value = ''; tx.dispatchEvent(new Event('input', { bubbles: true })); }
 });
-function refreshEditors() { document.querySelectorAll('.rte').forEach(h => h._rte?.refresh()); }
+function refreshEditors() {
+  document.querySelectorAll('.rte').forEach(h => h._rte?.refresh());
+  document.querySelectorAll('.emojifield').forEach(w => w._emojiPicker?.refresh());
+}
 
 /* the "Send a message" card uses the same editor */
 const sendEd = new RichEditor($('#sendEditor'), {
@@ -876,10 +1206,14 @@ $('#dmClear').addEventListener('click', async () => {
 
 /* two pages, switched by the address hash: #  = panel, #dms = DMs, #dms/<userId> = one conversation */
 function route() {
-  const m = /^#dms(?:\/(\d+))?$/.exec(location.hash);
-  $('#pageMain').hidden = !!m; $('#pageDms').hidden = !m;
-  if (m) { loadDmList(); if (m[1] && m[1] !== dm.sel) openDm(m[1]); }
-  else layoutGrid();
+  const dms = /^#dms(?:\/(\d+))?$/.exec(location.hash);
+  const commands = /^#commands\/?$/.test(location.hash);
+  $('#pageMain').hidden = !!dms || commands;
+  $('#pageDms').hidden = !dms;
+  $('#pageCommands').hidden = !commands;
+  if (dms) { editing = false; loadDmList(); if (dms[1] && dms[1] !== dm.sel) openDm(dms[1]); }
+  else if (commands) { editing = false; renderCommandsPage(); }
+  else { editing = false; layoutGrid(); }
 }
 window.addEventListener('hashchange', route);
 setInterval(() => { if (!$('#pageDms').hidden) { loadDmList(); loadDmThread(); } }, 4000);

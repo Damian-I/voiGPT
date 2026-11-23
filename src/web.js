@@ -1,5 +1,5 @@
 import express from 'express';
-import { ChannelType, PermissionFlagsBits } from 'discord.js';
+import { ChannelType, PermissionFlagsBits, PermissionsBitField } from 'discord.js';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { modules } from './modules/index.js';
@@ -8,6 +8,12 @@ import { listDms, getDm, sendDm, clearDm, unreadTotal } from './dms.js';
 
 const MASK = '********';
 const pub = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
+const INVITE_PERMS = new PermissionsBitField([
+  PermissionFlagsBits.SendMessages, PermissionFlagsBits.EmbedLinks,
+  PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.ModerateMembers,
+  PermissionFlagsBits.KickMembers, PermissionFlagsBits.BanMembers,
+  PermissionFlagsBits.ManageRoles,
+]).bitfield;
 
 function mask(mod, cfg) {
   const out = { ...cfg };
@@ -27,6 +33,10 @@ function cleanRow(fields, row) {
 const cleanList = (f, v) => (Array.isArray(v) ? v : []).slice(0, 100).map(row => cleanRow(f.fields, row));
 
 export function startWeb(client, manager, port) {
+  const inviteUrl = () => {
+    const id = client.application?.id || client.user?.id;
+    return id ? `https://discord.com/oauth2/authorize?client_id=${id}&scope=bot%20applications.commands&permissions=${INVITE_PERMS}` : '';
+  };
   const app = express();
   app.use(express.json());
 
@@ -44,7 +54,7 @@ export function startWeb(client, manager, port) {
 
   app.get('/api/state', (req, res) => {
     res.json({
-      bot: { ready: client.isReady(), tag: client.user?.tag ?? null, guilds: client.guilds.cache.size, ping: client.ws.ping, dmUnread: unreadTotal() },
+      bot: { ready: client.isReady(), tag: client.user?.tag ?? null, guilds: client.guilds.cache.size, ping: client.ws.ping, dmUnread: unreadTotal(), invite: inviteUrl() },
       modules: modules.map(m => ({
         id: m.id, name: m.name, description: m.description, schema: m.schema, actions: m.actions || [],
         config: mask(m, getModuleConfig(m)), status: m.getStatus?.() ?? null,

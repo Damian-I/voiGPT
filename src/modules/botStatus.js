@@ -10,7 +10,7 @@ export default {
   schema: [
     { key: 'status', label: 'Presence', type: 'select', options: ['online', 'idle', 'dnd', 'invisible'], default: 'online' },
     { key: 'type', label: 'Activity type', type: 'select', options: TYPES, default: 'Watching' },
-    { key: 'text', label: 'Activity text (blank = none)', type: 'text', default: '', placeholder: 'over the server' },
+    { key: 'text', label: 'Activity text (blank = none)', type: 'emoji', default: '', placeholder: 'over the server' },
   ],
   async start({ config: c }) {
     const text = String(c.text || '').trim().slice(0, 128);

@@ -64,7 +64,7 @@ export default {
     { key: 'clientId', label: 'Twitch Client ID', type: 'text' },
     { key: 'clientSecret', label: 'Twitch Client Secret', type: 'password' },
     { key: 'pollSeconds', label: 'Check interval (seconds)', type: 'number', default: 60 },
-    { key: 'liveText', label: 'Live status text ({title}, {game})', type: 'text', default: '{title}' },
+    { key: 'liveText', label: 'Live status text ({title}, {game})', type: 'emoji', default: '{title}' },
   ],
   async start(context) {
     ctx = context;

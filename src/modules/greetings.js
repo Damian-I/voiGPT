@@ -45,7 +45,7 @@ const LIST_HELP = 'Each greeting is a message plus an optional embed (title, tex
 
 export const GREETING_FIELDS = [
   { key: 'text', label: 'Message (above the embed)', type: 'markdown', variables: VARS, channels: true, placeholder: '{user} just joined **{server}**' },
-  { key: 'embedTitle', label: 'Embed title (optional)', type: 'text', placeholder: 'welcome in ♡' },
+  { key: 'embedTitle', label: 'Embed title (optional)', type: 'emoji', placeholder: 'welcome in ♡' },
   { key: 'embedDesc', label: 'Embed text (optional)', type: 'markdown', variables: VARS, channels: true, placeholder: 'read the rules for access' },
   { key: 'embedImage', label: 'Embed picture or GIF link (optional; {avatar} = their own avatar)', type: 'text', placeholder: 'https://…' },
   { key: 'embedColor', label: 'Embed colour (optional, blank = the default below)', type: 'color' },

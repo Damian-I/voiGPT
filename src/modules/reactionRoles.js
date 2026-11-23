@@ -87,7 +87,7 @@ export default {
         {
           key: 'pairs', label: 'Emoji and role', type: 'list', inline: true, addLabel: '+ Add emoji and role', default: [{}],
           fields: [
-            { key: 'emoji', label: 'Emoji', type: 'text', placeholder: '😀 or <:name:id>' },
+            { key: 'emoji', label: 'Emoji', type: 'emoji', placeholder: '😀 or <:name:id>' },
             { key: 'roleId', label: 'Role', type: 'role' },
           ],
         },

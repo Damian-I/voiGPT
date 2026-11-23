@@ -11,6 +11,9 @@ const chain = new Map();   // per-message queue so quick reactions don't create 
 const load = () => { try { posts = JSON.parse(fs.readFileSync(FILE, 'utf8')); } catch { posts = {}; } };
 const save = () => fs.writeFileSync(FILE, JSON.stringify(posts));
 
+// The picker writes a Discord token (<:name:id>), but older configs hold a bare name or ID.
+const emojiKey = raw => /(\d{17,20})/.exec(String(raw || ''))?.[1] || String(raw || '').replace(/\uFE0F/g, '').trim();
+
 function buildEmbed(msg) {
   const imgAttachment = msg.attachments.find(a => a.contentType?.startsWith('image/'));
   const imgEmbed = msg.embeds.find(e => e.image || e.type === 'image');
@@ -37,7 +40,8 @@ async function handle(reaction) {
   if (msg.partial) msg = await msg.fetch();
 
   const e = reaction.emoji;
-  if (![e.name, e.id].includes(String(c.emoji).trim())) return;
+  const want = emojiKey(c.emoji);
+  if (![emojiKey(e.name), emojiKey(e.id)].includes(want)) return;
   if (!msg.guild || msg.channelId === c.channelId || msg.channel.nsfw) return;
   const sb = msg.guild.channels.cache.get(c.channelId);
   if (!sb?.isTextBased()) return;
@@ -80,7 +84,7 @@ export default {
   description: 'Reposts messages that collect enough star reactions into a chosen channel.',
   schema: [
     { key: 'channelId', label: 'Starboard channel', type: 'channel' },
-    { key: 'emoji', label: 'Reaction emoji (or custom emoji name/ID)', type: 'text', default: '⭐' },
+    { key: 'emoji', label: 'Reaction emoji (or custom emoji name/ID)', type: 'emoji', default: '⭐', placeholder: '⭐ or <:name:id>' },
     { key: 'threshold', label: 'Reactions needed', type: 'number', default: 3 },
     { key: 'ignoreSelf', label: "Don't count the author's own reaction", type: 'boolean', default: true },
   ],
