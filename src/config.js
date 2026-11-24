@@ -77,6 +77,14 @@ function migrateSplitModules() {
     changed = true;
   }
 
+  // Twitch Live Indicator: one channel became a list of channels
+  const tl = m.twitchLive;
+  if (tl && 'channel' in tl && !('channels' in tl)) {
+    tl.channels = tl.channel ? [{ name: tl.channel, liveText: tl.liveText ?? '{title}' }] : [];
+    delete tl.channel; delete tl.liveText;
+    changed = true;
+  }
+
   const mj = m.memberJoin;
   if (mj && ('autoRole' in mj || 'dm' in mj || 'dmText' in mj)) {
     const wait = !!mj.waitScreening, bots = mj.ignoreBots ?? true;

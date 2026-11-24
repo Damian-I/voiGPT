@@ -151,6 +151,8 @@ button.userbtn{margin:0;padding:6px 10px;flex:none;font-size:13px;background:tra
 .list[data-list=targets]>.lrow{display:grid;grid-template-columns:100px minmax(0,1fr) minmax(0,1.2fr) auto;gap:8px;align-items:end;padding:4px 8px 8px}
 .list[data-list=targets]>.lrow>.rm{margin:0}
 .tag{font-size:11px;padding:1px 7px;border-radius:99px;border:1px solid var(--bd);color:var(--mut);margin-left:6px}
+.lpick>.lsel{width:100%;margin:4px 0 6px}
+.lpick>.list>.lrow{margin-top:0}
 </style></head><body><main>
 <h1>Bot Control Panel</h1>
 <div id="pageMain">
@@ -220,6 +222,11 @@ function rowHtml(f, row = {}) {
   return `<div class="lrow">${f.fields.map(s => `<div class="fld">${field(s, row[s.key] ?? s.default ?? '', 'data-sub')}</div>`).join('')}<button type="button" class="rm">Remove</button></div>`;
 }
 
+// list with picker:true -> a dropdown of items; only the chosen item's fields are shown
+function pickerHtml(f, rows) {
+  return `<label>${esc(f.label)}</label><div class="lpick"><select class="lsel"></select><div class="list picklist" data-list="${f.key}" data-label="${esc(f.labelKey || '')}" data-none="${esc(f.noneLabel || 'New item')}" data-fields="${esc(JSON.stringify(f.fields))}">${rows.map(r => rowHtml(f, r)).join('')}</div><button type="button" class="add" data-add="${f.key}">${esc(f.addLabel || '+ Add')}</button></div>`;
+}
+
 function field(f, v, attr = 'data-k') {
   return fieldBase(f, v, attr) + (f.help ? `<p class="hint">${esc(f.help)}</p>` : '');
 }
@@ -240,6 +247,7 @@ function fieldBase(f, v, attr) {
   if (f.type === 'select') return `<label>${esc(f.label)}</label><select ${a}>${f.options.map(o => `<option ${o === v ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
   if (f.type === 'list') {
     const rows = Array.isArray(v) ? v : [];
+    if (f.picker) return pickerHtml(f, rows);
     return `<label>${esc(f.label)}</label><div class="list${f.inline ? ' inline' : ''}" data-list="${f.key}" data-fields="${esc(JSON.stringify(f.fields))}">${rows.map(r => rowHtml(f, r)).join('')}</div><button type="button" class="add" data-add="${f.key}">${esc(f.addLabel || '+ Add')}</button>`;
   }
   const t = f.type === 'password' ? 'password' : f.type === 'number' ? 'number' : 'text';
@@ -354,6 +362,7 @@ function render(state) {
   }).join('');
   initEditors($('#mods'));
   syncTargetFields($('#mods'));
+  syncPickers($('#mods'));
   refreshPreviews();
   observeCards();
   if (!$('#pageCommands').hidden) renderCommandsPage();
@@ -454,11 +463,12 @@ document.addEventListener('click', async e => {
   if (inCmds && b.id === 'cmdSave') { await saveCommandsPage(); return; }
   if (b.classList.contains('emojibtn')) { editing = true; openEmojiField(b); return; }
   if (b.classList.contains('userbtn')) { editing = true; openUserField(b); return; }
-  if (b.classList.contains('rm')) { editing = true; b.closest('.lrow').remove(); return; }
+  if (b.classList.contains('rm')) { editing = true; b.closest('.lrow').remove(); syncPickers(card); return; }
   if (b.classList.contains('add')) {
     editing = true;
     const list = b.previousElementSibling;   // the list this button belongs to (works for lists inside rows too)
     list.insertAdjacentHTML('beforeend', rowHtml({ fields: JSON.parse(list.dataset.fields) }));
+    if (list.classList.contains('picklist')) { pickSel[(card.dataset.id || 'x') + ':' + list.dataset.list] = list.querySelectorAll(':scope>.lrow').length - 1; syncPickers(card); }
     initEditors(card);
     syncTargetFields(card);
     refreshPreviews();
@@ -472,7 +482,7 @@ document.addEventListener('click', async e => {
     };
     actMsg('Sending…');
     try {
-      const r = await fetch(`/api/modules/${card.dataset.id}/actions/${b.dataset.a}`, { method: 'POST' });
+      const r = await fetch(`/api/modules/${card.dataset.id}/actions/${b.dataset.a}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ picks: pickedIn(card) }) });
       const j = await r.json().catch(() => ({}));
       actMsg(r.ok ? j.message : (j.error || 'Failed'), r.ok ? 'ok' : 'err');
     } catch (e) { actMsg('Could not reach the bot: ' + e.message, 'err'); }
@@ -1070,6 +1080,30 @@ document.addEventListener('click', e => {
 });
 
 /* every <div class="rte-host" data-vars='[...]'><textarea ...></textarea></div> in a form becomes an editor */
+const pickSel = {};
+const pickedIn = card => Object.fromEntries([...card.querySelectorAll('.list.picklist')].map(l => [l.dataset.list, Number(pickSel[(card.dataset.id || 'x') + ':' + l.dataset.list]) || 0]));
+function syncPickers(root = document) {
+  root.querySelectorAll('.list.picklist').forEach(list => {
+    const id = (list.closest('.card')?.dataset.id || 'x') + ':' + list.dataset.list;
+    const rows = [...list.children].filter(r => r.classList.contains('lrow'));
+    const sel = list.parentElement.querySelector(':scope>.lsel');
+    const i = Math.min(Math.max(Number(pickSel[id]) || 0, 0), Math.max(rows.length - 1, 0));
+    pickSel[id] = i;
+    sel.innerHTML = rows.map((r, n) => '<option value="' + n + '">' + esc(r.querySelector('[data-sub="' + list.dataset.label + '"]')?.value.trim() || list.dataset.none) + '</option>').join('');
+    sel.value = String(i); sel.hidden = !rows.length;
+    rows.forEach((r, n) => { r.style.display = n === i ? '' : 'none'; });
+  });
+}
+document.addEventListener('change', e => {
+  const s = e.target.closest?.('.lsel'); if (!s) return;
+  const list = s.parentElement.querySelector(':scope>.picklist');
+  pickSel[(list.closest('.card')?.dataset.id || 'x') + ':' + list.dataset.list] = Number(s.value);
+  syncPickers(s.closest('.card'));
+});
+document.addEventListener('input', e => {
+  if (e.target.closest?.('.picklist') && e.target.matches?.('[data-sub]')) syncPickers(e.target.closest('.card'));
+});
+
 function initEditors(root = document) {
   root.querySelectorAll('.rte-host:not(.rte)').forEach(h => {
     let vars = [];

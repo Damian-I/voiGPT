@@ -94,7 +94,8 @@ function listFor(member, { slash = false } = {}) {
 }
 
 function twitchChannel() {
-  const ch = String(getModuleConfig(twitchLive).channel || '').trim();
+  const tl = getModuleConfig(twitchLive);
+  const ch = String(tl.channels?.[0]?.name || tl.channel || '').trim();
   if (ch) return ch.replace(/^https?:\/\/(?:www\.)?twitch\.tv\//i, '').replace(/^\//, '');
   return String(ctx.config.twitchChannel || '').trim();
 }
