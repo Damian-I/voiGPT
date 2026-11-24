@@ -154,11 +154,26 @@ button.userbtn{margin:0;padding:6px 10px;flex:none;font-size:13px;background:tra
 .lpick>.lsel{width:100%;margin:4px 0 6px}
 .lpick>.list>.lrow{margin-top:0}
 .picklist>.lrow>.fld:has(>label.chk){display:inline-block;margin-right:16px}
+.grid.masonry{display:block}
+.split{display:grid;grid-template-columns:320px minmax(0,1fr);gap:16px;align-items:start}
+@media(max-width:800px){.split{grid-template-columns:1fr}}
+.sidelist{margin:0;position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}
+.mitem{display:flex;align-items:center;gap:10px;width:100%;margin:2px 0 0;padding:10px;background:transparent;color:var(--fg);border:1px solid transparent;border-radius:8px;text-align:left;font-size:14px}
+.mitem:hover{border-color:var(--bd)}
+.mitem.on{background:rgba(88,101,242,.16);border-color:var(--ac)}
+.mitem .mn{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mdot{width:10px;height:10px;border-radius:50%;background:#6b6b70;flex:none}
+.mdot.on{background:#2a9d4a}
+.mdot.warn{background:#e0a21a}
+#pane>.card{margin-bottom:0}
 </style></head><body><main>
 <h1>Bot Control Panel</h1>
 <div id="pageMain">
 <div class="grid">
 <div id="bot" class="card"></div>
+<div class="split">
+<div class="card sidelist"><input id="modFilter" placeholder="Search modules…" style="margin-bottom:8px"><div id="modItems"></div></div>
+<div id="pane">
 <div id="send" class="card"><h2>Send a message</h2><p>Post as the bot to any channel it can write in.</p>
 <label>Server</label><select id="g"></select>
 <label>Channel</label><select id="c"></select>
@@ -167,6 +182,8 @@ button.userbtn{margin:0;padding:6px 10px;flex:none;font-size:13px;background:tra
 <label class="chk"><input type="checkbox" id="mn"> Allow mentions to ping (enables the @ button)</label>
 <button id="sendBtn">Send</button><div id="sendMsg"></div></div>
 <div id="mods"></div>
+</div>
+</div>
 </div>
 </div>
 <div id="pageDms" hidden>
@@ -364,6 +381,7 @@ function render(state) {
   initEditors($('#mods'));
   syncTargetFields($('#mods'));
   syncPickers($('#mods'));
+  renderSide();
   refreshPreviews();
   observeCards();
   if (!$('#pageCommands').hidden) renderCommandsPage();
@@ -1260,6 +1278,29 @@ $('#dmClear').addEventListener('click', async () => {
 });
 
 /* two pages, switched by the address hash: #  = panel, #dms = DMs, #dms/<userId> = one conversation */
+/* module list (left) + the selected module's settings (right) */
+const SEND_ID = '_send';
+let selMod = store.get('selMod') || '', sideSig = '';
+function showSelected() {
+  $('#send').style.display = selMod === SEND_ID ? '' : 'none';
+  document.querySelectorAll('#mods>.card').forEach(c => { c.style.display = c.dataset.id === selMod ? '' : 'none'; });
+}
+function renderSide() {
+  const q = $('#modFilter').value.trim().toLowerCase();
+  const items = [{ id: SEND_ID, name: 'Send a message', description: 'Post as the bot', dot: '' }]
+    .concat(mods.filter(m => m.id !== 'commands').map(m => ({ id: m.id, name: m.name, description: m.description, dot: !m.config.enabled ? '' : m.status?.error ? 'warn' : 'on' })));
+  if (!items.some(i => i.id === selMod)) selMod = items[0].id;
+  const html = items.filter(i => !q || (i.name + ' ' + i.description).toLowerCase().includes(q)).map(i =>
+    '<button type="button" class="mitem' + (i.id === selMod ? ' on' : '') + '" data-id="' + esc(i.id) + '" title="' + (i.id === SEND_ID ? '' : i.dot === 'on' ? 'Enabled' : i.dot === 'warn' ? 'Enabled, needs attention' : 'Disabled') + '"><span class="mn">' + esc(i.name) + '</span>' + (i.id === SEND_ID ? '' : '<span class="mdot ' + i.dot + '"></span>') + '</button>').join('') || '<p>No modules match.</p>';
+  if (html !== sideSig) { sideSig = html; $('#modItems').innerHTML = html; }
+  showSelected();
+}
+$('#modItems').addEventListener('click', e => {
+  const b = e.target.closest('.mitem'); if (!b) return;
+  selMod = b.dataset.id; store.set('selMod', selMod); renderSide();
+});
+$('#modFilter').addEventListener('input', renderSide);
+
 function route() {
   const dms = /^#dms(?:\/(\d+))?$/.exec(location.hash);
   const commands = /^#commands\/?$/.test(location.hash);
