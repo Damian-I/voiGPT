@@ -54,21 +54,30 @@ function buildPayload(row, stream, user, login) {
   if (roles.length) { pings.push(...roles.map(id => `<@&${id}>`)); allowedMentions.roles = roles; }
   if (pings.length) content = (content + ' ' + pings.join(' ')).trim();   // "LIVE NOW @role"
 
+  const on = k => row[k] !== false;   // every embed section can be switched off per channel; saved rows without the setting keep it on
   const hex = /^#?[0-9a-f]{6}$/i.test(row.embedColor || '') ? parseInt(String(row.embedColor).replace('#', ''), 16) : PURPLE;
-  const embed = new EmbedBuilder().setColor(hex).setURL(url)
-    .setAuthor({ name: `${display} is now live on Twitch!`, iconURL: user?.profile_image_url || undefined, url })
-    .addFields({ name: 'Game', value: String(stream.game_name || 'Unknown').slice(0, 1024), inline: true },
-      { name: 'Viewers', value: String(stream.viewer_count ?? 0), inline: true });
-  const title = fill(row.embedTitle || '{title}', vars, true).slice(0, 256);
+  const embed = new EmbedBuilder().setColor(hex).setURL(url);
+  if (on('showAuthor')) embed.setAuthor({ name: `${display} is now live on Twitch!`, iconURL: user?.profile_image_url || undefined, url });
+  const title = on('showTitle') ? fill(row.embedTitle || '{title}', vars, true).slice(0, 256) : '';
   const desc = fill(row.embedDesc, vars).slice(0, 4096);
   if (title) embed.setTitle(title);
   if (desc) embed.setDescription(desc);
-  embed.setFooter({ text: 'twitch.tv' });
-  if (stream.started_at) embed.setTimestamp(new Date(stream.started_at));
-  if (row.showPreview !== false && stream.thumbnail_url) embed.setImage(stream.thumbnail_url.replace('{width}', '1280').replace('{height}', '720') + `?t=${Date.now()}`);
+  const fields = [];
+  if (on('showGame')) fields.push({ name: 'Game', value: String(stream.game_name || 'Unknown').slice(0, 1024), inline: true });
+  if (on('showViewers')) fields.push({ name: 'Viewers', value: String(stream.viewer_count ?? 0), inline: true });
+  if (fields.length) embed.addFields(fields);
+  if (on('showFooter')) {
+    embed.setFooter({ text: 'twitch.tv' });
+    if (stream.started_at) embed.setTimestamp(new Date(stream.started_at));
+  }
+  if (on('showPreview') && stream.thumbnail_url) embed.setImage(stream.thumbnail_url.replace('{width}', '1280').replace('{height}', '720') + `?t=${Date.now()}`);
 
-  const button = new ButtonBuilder().setStyle(ButtonStyle.Link).setURL(url).setLabel(String(row.buttonLabel || 'Watch Stream').slice(0, 80));
-  return { content: content.slice(0, 2000) || undefined, embeds: [embed], components: [new ActionRowBuilder().addComponents(button)], allowedMentions };
+  const hasEmbed = on('showAuthor') || title || desc || fields.length || on('showFooter') || (on('showPreview') && stream.thumbnail_url);
+  const components = on('showButton')
+    ? [new ActionRowBuilder().addComponents(new ButtonBuilder().setStyle(ButtonStyle.Link).setURL(url).setLabel(String(row.buttonLabel || 'Watch Stream').slice(0, 80)))]
+    : [];
+  if (!content && !hasEmbed && !components.length) content = url;   // Discord rejects an empty message
+  return { content: content.slice(0, 2000) || undefined, embeds: hasEmbed ? [embed] : [], components, allowedMentions };
 }
 
 const channelFor = (c, row) => ctx.client.channels.cache.get(row.channelId || c.channelId);
@@ -136,8 +145,14 @@ export default {
         { key: 'embedTitle', label: 'Embed title', type: 'emoji', default: '{title}', placeholder: '{title}' },
         { key: 'embedDesc', label: 'Embed text (optional)', type: 'markdown', variables: VARS, channels: true, placeholder: 'Come hang out!' },
         { key: 'embedColor', label: 'Embed colour (blank = Twitch purple)', type: 'color', default: '#9146ff' },
-        { key: 'showPreview', label: 'Show the live stream preview picture', type: 'boolean', default: true },
         { key: 'buttonLabel', label: 'Button text', type: 'text', default: 'Watch Stream' },
+        { key: 'showAuthor', label: 'Header ("is now live")', type: 'boolean', default: true },
+        { key: 'showTitle', label: 'Title', type: 'boolean', default: true },
+        { key: 'showGame', label: 'Game', type: 'boolean', default: true },
+        { key: 'showViewers', label: 'Viewers', type: 'boolean', default: true },
+        { key: 'showPreview', label: 'Preview picture', type: 'boolean', default: true },
+        { key: 'showFooter', label: 'Footer and time', type: 'boolean', default: true },
+        { key: 'showButton', label: 'Watch button', type: 'boolean', default: true },
         { key: 'pingRoles', label: 'Ping roles (optional, add as many as you like)', type: 'list', inline: true, addLabel: '+ Add role', default: [], fields: [{ key: 'roleId', label: 'Role', type: 'role' }] },
         { key: 'pingEveryone', label: 'Ping @everyone (the bot needs the Mention Everyone permission)', type: 'boolean', default: false },
         { type: 'preview', variables: VARS, map: { content: 'message', title: 'embedTitle', description: 'embedDesc', color: 'embedColor' } },
