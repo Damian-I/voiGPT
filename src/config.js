@@ -3,6 +3,7 @@ import path from 'node:path';
 
 const DIR = process.env.DATA_DIR || './data';
 const FILE = path.join(DIR, 'config.json');
+const DEFAULT_CHANGE_MINUTES = 60;   // matches the botStatus schema default
 let cfg = { modules: {} };
 
 export function loadConfig() {
@@ -60,6 +61,19 @@ function migrateSplitModules() {
   if (tw && ('offlineText' in tw || 'offlineType' in tw || 'offlineStatus' in tw)) {
     m.botStatus ??= { enabled: !!tw.enabled, status: tw.offlineStatus ?? 'online', type: tw.offlineType ?? 'Watching', text: tw.offlineText ?? '' };
     delete tw.offlineText; delete tw.offlineType; delete tw.offlineStatus;
+    changed = true;
+  }
+
+  // Bot Status: the single activity text is now a list of texts to rotate through
+  const bs = m.botStatus;
+  if (bs && 'text' in bs && !('texts' in bs)) {
+    bs.texts = [{ text: bs.text ?? '' }];
+    delete bs.text;
+    changed = true;
+  }
+  if (bs && 'changeSeconds' in bs && !('changeMinutes' in bs)) {
+    bs.changeMinutes = DEFAULT_CHANGE_MINUTES;
+    delete bs.changeSeconds;
     changed = true;
   }
 
