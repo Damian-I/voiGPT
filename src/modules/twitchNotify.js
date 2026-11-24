@@ -50,7 +50,8 @@ function buildPayload(row, stream, user, login) {
   const allowedMentions = { parse: [] };
   const pings = [];
   if (row.pingEveryone) { pings.push('@everyone'); allowedMentions.parse.push('everyone'); }
-  if (row.pingRole) { pings.push(`<@&${row.pingRole}>`); allowedMentions.roles = [row.pingRole]; }
+  const roles = [...new Set([...(Array.isArray(row.pingRoles) ? row.pingRoles.map(r => r?.roleId) : []), row.pingRole].filter(Boolean))].slice(0, 20);
+  if (roles.length) { pings.push(...roles.map(id => `<@&${id}>`)); allowedMentions.roles = roles; }
   if (pings.length) content = (content + ' ' + pings.join(' ')).trim();   // "LIVE NOW @role"
 
   const hex = /^#?[0-9a-f]{6}$/i.test(row.embedColor || '') ? parseInt(String(row.embedColor).replace('#', ''), 16) : PURPLE;
@@ -137,7 +138,7 @@ export default {
         { key: 'embedColor', label: 'Embed colour (blank = Twitch purple)', type: 'color', default: '#9146ff' },
         { key: 'showPreview', label: 'Show the live stream preview picture', type: 'boolean', default: true },
         { key: 'buttonLabel', label: 'Button text', type: 'text', default: 'Watch Stream' },
-        { key: 'pingRole', label: 'Ping a role (optional)', type: 'role' },
+        { key: 'pingRoles', label: 'Ping roles (optional, add as many as you like)', type: 'list', inline: true, addLabel: '+ Add role', default: [], fields: [{ key: 'roleId', label: 'Role', type: 'role' }] },
         { key: 'pingEveryone', label: 'Ping @everyone (the bot needs the Mention Everyone permission)', type: 'boolean', default: false },
         { type: 'preview', variables: VARS, map: { content: 'message', title: 'embedTitle', description: 'embedDesc', color: 'embedColor' } },
       ],

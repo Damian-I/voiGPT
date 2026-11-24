@@ -85,6 +85,15 @@ function migrateSplitModules() {
     changed = true;
   }
 
+  // Twitch Notifications: one ping role per channel became a list of ping roles
+  for (const row of m.twitchNotify?.streamers ?? []) {
+    if (row && 'pingRole' in row) {
+      if (row.pingRole && !('pingRoles' in row)) row.pingRoles = [{ roleId: row.pingRole }];
+      delete row.pingRole;
+      changed = true;
+    }
+  }
+
   const mj = m.memberJoin;
   if (mj && ('autoRole' in mj || 'dm' in mj || 'dmText' in mj)) {
     const wait = !!mj.waitScreening, bots = mj.ignoreBots ?? true;
