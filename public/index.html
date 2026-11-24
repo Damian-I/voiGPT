@@ -145,6 +145,12 @@ button.emojibtn{margin:0;padding:6px 10px;flex:none;font-size:16px;background:tr
 button.userbtn{margin:0;padding:6px 10px;flex:none;font-size:13px;background:transparent;color:var(--fg);border:1px solid var(--bd)}
 .userfield .ulist{max-height:160px}
 .ed img.emoji{height:1.4em;width:1.4em;object-fit:contain;vertical-align:-0.3em}
+.emojifield{position:relative}
+.emojifield>.pop{position:absolute;z-index:30;top:100%;left:0;width:min(340px,92vw);flex:none;margin-top:4px;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+.rte.compact .tools>button[data-c=emoji]{display:inline-block}
+.list[data-list=targets]>.lrow{display:grid;grid-template-columns:100px minmax(0,1fr) minmax(0,1.2fr) auto;gap:8px;align-items:end;padding:4px 8px 8px}
+.list[data-list=targets]>.lrow>.rm{margin:0}
+.tag{font-size:11px;padding:1px 7px;border-radius:99px;border:1px solid var(--bd);color:var(--mut);margin-left:6px}
 </style></head><body><main>
 <h1>Bot Control Panel</h1>
 <div id="pageMain">
@@ -227,7 +233,7 @@ function fieldBase(f, v, attr) {
     return `<label>${esc(f.label)}</label><div class="colorfield"><input type="color" class="cpick" value="${ok ? esc(v) : '#4e5058'}"><input type="text" ${a} class="chex" value="${esc(v)}" placeholder="#rrggbb"><button type="button" class="cclear">Default</button></div>`;
   }
   if (f.type === 'markdown') return `<label>${esc(f.label)}</label><div class="rte-host" data-channels="${f.channels ? 1 : 0}" data-vars="${esc(JSON.stringify(f.variables || []))}"><textarea ${a} class="rte-src" placeholder="${esc(f.placeholder || '')}">${esc(v)}</textarea></div>`;
-  if (f.type === 'emoji') return `<label>${esc(f.label)}</label><div class="emojifield"><input ${a} type="text" value="${esc(v)}" placeholder="${esc(f.placeholder || '😀 or <:name:id>')}"><button type="button" class="emojibtn" title="Pick an emoji">😀</button></div>`;
+  if (f.type === 'emoji') return `<label>${esc(f.label)}</label><div class="emojifield" data-single="${f.single || f.key === 'emoji' ? 1 : 0}"><input ${a} type="text" value="${esc(v)}" placeholder="${esc(f.placeholder || '😀 or <:name:id>')}"><button type="button" class="emojibtn" title="Pick an emoji">😀</button></div>`;
   if (f.type === 'user') return `<label>${esc(f.label)}</label><div class="userfield"><input ${a} type="text" value="${esc(v)}" placeholder="Search a name or paste a user ID"><button type="button" class="userbtn" title="Find a member">Find</button>${v && memberCache.get(String(v))?.name ? `<small class="uname">${esc(memberCache.get(String(v)).name)}</small>` : ''}<div class="pop userpop" hidden><small class="userver"></small><input class="usearch" placeholder="Type a name to search this server…"><div class="alist ulist"></div></div></div>`;
   if (f.type === 'boolean') return `<label class="chk"><input type="checkbox" ${a} ${v ? 'checked' : ''}> ${esc(f.label)}</label>`;
   if (f.type === 'channel' || f.type === 'role') return `<label>${esc(f.label)}</label><select ${a}>${grouped(f.type, v)}</select>`;
@@ -268,11 +274,11 @@ function renderCommandsPage() {
   pill.textContent = live ? (s.error ? 'ENABLED · CHECK' : 'ENABLED') : 'DISABLED';
   pill.className = 'pill' + (live && !s.error ? ' live' : '');
 
-  const globalFields = m.schema.filter(f => f.key !== 'commands');
+  const globalFields = m.schema.filter(f => f.key !== 'commands' && f.key !== 'responses');
   const slash = s.slash || {};
   const slashHtml = `<div class="slashbox">
     <div class="row"><b>Slash commands (/)</b><small>${c.slashCommands === false ? 'OFF' : `${esc(String(slash.guilds ?? 0))} server(s) · ${esc(String(slash.count ?? 0))} commands`}</small></div>
-    <p class="hint">${slash.error && c.slashCommands !== false ? esc(slash.error) : 'Type / in Discord to see these names and help text. Admins-only commands are hidden from the menu for members without Discord Administrator; role/person access still applies when a command runs. Changes appear after Save, or use Refresh.'}</p>
+    <p class="hint">${slash.error && c.slashCommands !== false ? esc(slash.error) : 'Type / in Discord to see these. Admin-only commands are not registered as / commands at all and only work with the prefix. Changes appear after Save, or use Refresh.'}</p>
     ${botInfo.invite ? `<a class="invitelink" href="${esc(botInfo.invite)}" target="_blank" rel="noopener noreferrer">Invite bot with / support →</a>` : ''}
   </div>`;
   $('#cmdSettings').innerHTML = `
@@ -288,20 +294,22 @@ function renderCommandsPage() {
   const saved = Array.isArray(c.commands) ? c.commands : [];
   const info = Array.isArray(s.commands) ? s.commands : [];
   const cmdFields = (m.schema.find(f => f.key === 'commands') || {}).fields || [];
+  const respField = m.schema.find(f => f.key === 'responses') || { fields: [] };
+  const responses = Array.isArray(c.responses) ? c.responses : [];
   const targetField = cmdFields.find(f => f.key === 'targets') || { fields: [] };
   const commandRow = i => {
     const row = saved.find(r => String(r?.base || r?.name || '').toLowerCase() === i.name) || {};
     const name = row.name ?? i.name;
-    const isMod = ['mute', 'unmute', 'kick', 'ban', 'unban'].includes(i.name);
     const targets = Array.isArray(row.targets) ? row.targets : [];
+    const tag = i.manager ? '<span class="tag">admins + response managers</span>' : i.adminOnly ? '<span class="tag">admin only by default</span>' : '';
     return `<div class="lrow cmdrow">
       <input type="hidden" data-sub="base" value="${esc(i.name)}">
       <div class="cmdhead">
-        <div class="fld"><label>Command name</label><div class="cmdnamewrap"><span class="cmdprefix">${esc(String(c.prefix || '?'))}</span><input type="text" data-sub="name" value="${esc(name)}" placeholder="${esc(i.name)}"></div><small class="cmdorigin">Original: <b>${esc(i.name)}</b>${i.usage ? ` · ${esc(i.usage)}` : ''}</small></div>
+        <div class="fld"><label>Command name</label><div class="cmdnamewrap"><span class="cmdprefix">${esc(String(c.prefix || '?'))}</span><input type="text" data-sub="name" value="${esc(name)}" placeholder="${esc(i.name)}"></div><small class="cmdorigin">Original: <b>${esc(i.name)}</b>${i.usage ? ` · ${esc(i.usage)}` : ''}${tag}</small></div>
         <div class="fld">${field({ key: 'aliases', label: 'Aliases (comma separated)', type: 'text', placeholder: 'e.g. av, pic' }, row.aliases || '', 'data-sub')}</div>
         <div class="fld cmdchecks">
           ${field({ key: 'enabled', label: 'Enabled', type: 'boolean', default: true }, row.enabled ?? true, 'data-sub')}
-          ${field({ key: 'adminOnly', label: 'Admins only', type: 'boolean', default: isMod }, row.adminOnly ?? isMod, 'data-sub')}
+          ${field({ key: 'adminOnly', label: 'Admins only', type: 'boolean', default: !!i.adminOnly }, row.adminOnly ?? !!i.adminOnly, 'data-sub')}
         </div>
       </div>
       <div class="fld">${field({ key: 'description', label: 'Help text', type: 'text', default: i.description }, row.description ?? i.description, 'data-sub')}</div>
@@ -313,11 +321,16 @@ function renderCommandsPage() {
     </div>`;
   };
   $('#cmdList').innerHTML = `
-    <div class="cmdbar"><h2>Commands</h2><small>${info.length} available</small></div>
-    <p class="hint">Rename a command or add aliases. <b>Admins only</b> keeps it restricted — untick it and add roles/people below to let others use it. No roles/people falls back to the global allowed list.</p>
+    <div class="cmdbar"><h2>Simple responses</h2><small>${responses.length} saved</small></div>
+    <p class="hint">Commands that just send a message. Use the Insert buttons for placeholders like the user's name or the Twitch channel. Managers can also create and edit these in Discord with <b>${esc(String(c.prefix || '?'))}cmd add|edit|remove|list</b>.</p>
+    <div class="list" data-list="responses" data-fields="${esc(JSON.stringify(respField.fields))}">${responses.map(r => rowHtml(respField, r)).join('')}</div>
+    <button type="button" class="add" data-add="responses">+ Add response</button>
+    <div class="cmdbar" style="margin-top:22px"><h2>Built-in commands</h2><small>${info.length} available</small></div>
+    <p class="hint">Rename a command or add aliases. <b>Admins only</b> commands never appear in the / menu and are only listed in <b>${esc(String(c.prefix || '?'))}help</b> for people allowed to use them. Untick it and add roles/people to let others use the command.</p>
     <div class="list" data-list="commands" data-fields="${esc(JSON.stringify(cmdFields))}">${info.map(commandRow).join('') || '<p>No commands reported by the bot yet.</p>'}</div>`;
   initEditors($('#cmdSettings')); initEditors($('#cmdList'));
   syncTargetFields($('#pageCommands'));
+  refreshPreviews();
 }
 
 function render(state) {
@@ -347,20 +360,27 @@ function render(state) {
 }
 
 function openEmojiField(btn) {
-  const wrap = btn.parentElement;
+  const wrap = btn.parentElement, single = wrap.dataset.single === '1';
   let p = wrap._emojiPicker;
   if (!p) {
     p = wrap._emojiPicker = new EmojiPicker(wrap, {
-      guildId: () => $('#g').value || guilds[0]?.id,
+      guildId: () => panelGuildId(),
+      keepOpen: !single,
       onPick: token => {
         const input = wrap.querySelector('input');
-        input.value = token;
+        if (single) input.value = token;
+        else {
+          const s = input.selectionStart ?? input.value.length, e = input.selectionEnd ?? s;
+          input.value = input.value.slice(0, s) + token + input.value.slice(e);
+          input.setSelectionRange?.(s + token.length, s + token.length);
+        }
         input.dispatchEvent(new Event('input', { bubbles: true }));
         const row = wrap.closest('.lrow'); if (row) updateDpv(row);
       },
     });
   }
-  document.querySelectorAll('.emojipick:not([hidden])').forEach(x => { if (x !== p.pop) x.hidden = true; });
+  document.querySelectorAll('.rte .pop:not([hidden])').forEach(x => { x.hidden = true; });
+  document.querySelectorAll('.emojifield .epick:not([hidden])').forEach(x => { if (x !== p.pop) x.hidden = true; });
   document.querySelectorAll('.userpop:not([hidden])').forEach(x => { x.hidden = true; });
   p.toggle();
 }
@@ -385,7 +405,7 @@ function openUserField(btn) {
       pop.hidden = true;
     });
   }
-  document.querySelectorAll('.emojipick:not([hidden])').forEach(x => { x.hidden = true; });
+  document.querySelectorAll('.emojifield .epick:not([hidden])').forEach(x => { x.hidden = true; });
   document.querySelectorAll('.userpop:not([hidden])').forEach(x => { if (x !== pop) x.hidden = true; });
   pop.hidden = !pop.hidden;
   if (!pop.hidden) {
@@ -1040,7 +1060,7 @@ document.addEventListener('click', e => {
     if (btn && btn.closest('.rte') === p.closest('.rte')) return;
     p.hidden = true;
   });
-  document.querySelectorAll('.emojifield .emojipick:not([hidden]), .userfield .userpop:not([hidden])').forEach(p => {
+  document.querySelectorAll('.emojifield .epick:not([hidden]), .userfield .userpop:not([hidden])').forEach(p => {
     if (p.contains(e.target)) return;
     const wrap = p.parentElement;
     if (e.target.closest('.emojibtn') === wrap?.querySelector('.emojibtn')) return;
