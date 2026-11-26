@@ -82,7 +82,7 @@ export default {
     {
       key: 'messages', label: 'Messages', type: 'list', default: [],
       fields: [
-        { key: 'link', label: 'Message link', type: 'text', placeholder: 'Right-click the message > Copy Message Link' },
+        { key: 'link', label: 'Message link', wide: true, type: 'text', placeholder: 'Right-click the message > Copy Message Link' },
         { key: 'swap', label: 'Only one role from this message (reacting swaps roles)', type: 'boolean', default: false },
         {
           key: 'pairs', label: 'Emoji and role', type: 'list', inline: true, addLabel: '+ Add emoji and role', default: [{}],

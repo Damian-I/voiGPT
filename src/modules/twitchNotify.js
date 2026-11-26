@@ -145,11 +145,19 @@ export default {
       fields: [
         { key: 'name', label: 'Twitch channel (login name or twitch.tv link)', type: 'text', placeholder: 'yourchannel' },
         { key: 'channelId', label: 'Post in (blank = the default channel above)', type: 'channel' },
-        { key: 'message', label: 'Message (above the embed)', type: 'markdown', variables: VARS, channels: true, default: 'LIVE NOW', placeholder: 'LIVE NOW' },
-        { key: 'embedTitle', label: 'Embed title', type: 'emoji', default: '{title}', placeholder: '{title}' },
-        { key: 'embedDesc', label: 'Embed text (optional)', type: 'markdown', variables: VARS, channels: true, placeholder: 'Come hang out!' },
-        { key: 'embedColor', label: 'Embed colour (blank = Twitch purple)', type: 'color', default: '#9146ff' },
+
+        { label: 'Message', type: 'heading' },
+        { key: 'message', label: 'Text above the embed', type: 'markdown', variables: VARS, channels: true, default: 'LIVE NOW', placeholder: 'LIVE NOW' },
+        { key: 'pingEveryone', label: 'Ping @everyone', type: 'boolean', default: false },
+        { key: 'pingRoles', label: 'Ping roles (optional)', type: 'list', inline: true, addLabel: '+ Add role', default: [], fields: [{ key: 'roleId', label: 'Role', type: 'role' }] },
+
+        { label: 'Embed', type: 'heading' },
+        { key: 'embedTitle', label: 'Title', type: 'emoji', default: '{title}', placeholder: '{title}' },
+        { key: 'embedColor', label: 'Colour (blank = Twitch purple)', type: 'color', default: '#9146ff' },
         { key: 'buttonLabel', label: 'Button text', type: 'text', default: 'Watch Stream' },
+        { key: 'embedDesc', label: 'Extra text (optional)', type: 'markdown', variables: VARS, channels: true, placeholder: 'Come hang out!' },
+
+        { label: 'Show in the embed', type: 'heading' },
         { key: 'showAuthor', label: 'Header ("is now live")', type: 'boolean', default: true },
         { key: 'showTitle', label: 'Title', type: 'boolean', default: true },
         { key: 'showGame', label: 'Game', type: 'boolean', default: true },
@@ -157,9 +165,9 @@ export default {
         { key: 'showPreview', label: 'Preview picture', type: 'boolean', default: true },
         { key: 'showFooter', label: 'Footer and time', type: 'boolean', default: true },
         { key: 'showButton', label: 'Watch button', type: 'boolean', default: true },
-        { key: 'pingRoles', label: 'Ping roles (optional, add as many as you like)', type: 'list', inline: true, addLabel: '+ Add role', default: [], fields: [{ key: 'roleId', label: 'Role', type: 'role' }] },
-        { key: 'pingEveryone', label: 'Ping @everyone (the bot needs the Mention Everyone permission)', type: 'boolean', default: false },
-        { type: 'preview', variables: VARS, map: { content: 'message', title: 'embedTitle', description: 'embedDesc', color: 'embedColor' } },
+
+        // kind: 'twitch' draws the full Discord-style preview (the panel shows it beside the form)
+        { type: 'preview', variables: VARS, map: { kind: 'twitch' } },
       ],
     },
   ],

@@ -146,6 +146,30 @@ export function startWeb(client, manager, port) {
     catch (e) { res.status(400).json({ error: e.message }); }
   });
 
+  // The message behind a reaction-roles link, with its current reactions (so the panel can show and validate it).
+  app.get('/api/message', async (req, res) => {
+    const m = /discord(?:app)?\.com\/channels\/(\d+)\/(\d+)\/(\d+)/.exec(String(req.query.link || ''));
+    if (!m) return res.status(400).json({ error: 'That is not a Discord message link' });
+    const [, gid, cid, mid] = m;
+    const g = client.guilds.cache.get(gid);
+    if (!g) return res.status(404).json({ error: 'The bot is not in the server this link points to' });
+    try {
+      const ch = await g.channels.fetch(cid);
+      if (!ch?.isTextBased()) throw new Error('That channel is not a text channel');
+      const msg = await ch.messages.fetch(mid);
+      res.json({
+        guildId: g.id, guildName: g.name, channel: ch.name, url: msg.url,
+        author: { name: msg.member?.displayName ?? msg.author.globalName ?? msg.author.username, avatar: msg.author.displayAvatarURL({ size: 32, extension: 'png' }) },
+        content: (msg.content || '').slice(0, 600),
+        images: [...msg.attachments.values()].filter(a => a.contentType?.startsWith('image/')).slice(0, 1).map(a => a.url),
+        embeds: msg.embeds.slice(0, 2).map(e => ({ title: e.title || '', description: (e.description || '').slice(0, 300) })),
+        reactions: [...msg.reactions.cache.values()].map(r => ({ id: r.emoji.id || '', name: r.emoji.name || '', animated: !!r.emoji.animated, count: r.count })),
+      });
+    } catch (e) {
+      res.status(404).json({ error: /unknown|missing|not found/i.test(e.message) ? 'Message not found, or the bot cannot see that channel' : e.message });
+    }
+  });
+
   app.get('/api/dms', (req, res) => res.json(listDms()));
   app.get('/api/dms/:id', async (req, res) => {
     if (!/^\d+$/.test(req.params.id)) return res.sendStatus(400);

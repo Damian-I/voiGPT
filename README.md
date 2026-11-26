@@ -69,6 +69,9 @@ The bot needs **Send Messages**, **Embed Links**, **Moderate Members** (timeouts
 ## Servers
 The bot can be in several servers. The pill at the top of the panel shows the server you are working on; click it to switch. Every module's settings (and the Commands page) belong to that server only, so each server can have its own greetings, roles, commands and Twitch notifications. **Bot Status** and the **Twitch Live Indicator** are the exceptions: the bot has one status for all servers, so they are listed under "All servers". When you update, the settings you already had are copied to every server the bot is in, so nothing changes until you edit them.
 
+## Settings layout
+A module's settings form is a responsive grid: short fields (numbers, dropdowns, toggles, short text) sit side by side, and markdown editors, lists and previews take the full width. Nothing to configure; new modules get it automatically. In a module's `schema`, add `wide: true` to a field that should always take a full row.
+
 ## Adding features
 - A module that should be bot-wide instead of per-server: add `scope: 'global'` to it.
 - A module: create `src/modules/yourThing.js` (copy the shape of `twitchLive.js`) and register it in `src/modules/index.js`. The panel builds its form from the module's `schema`.

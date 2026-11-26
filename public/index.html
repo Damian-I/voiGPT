@@ -153,7 +153,6 @@ button.userbtn{margin:0;padding:6px 10px;flex:none;font-size:13px;background:tra
 .tag{font-size:11px;padding:1px 7px;border-radius:99px;border:1px solid var(--bd);color:var(--mut);margin-left:6px}
 .lpick>.lsel{width:100%;margin:4px 0 6px}
 .lpick>.list>.lrow{margin-top:0}
-.picklist>.lrow>.fld:has(>label.chk){display:inline-block;margin-right:16px}
 .grid.masonry{display:block}
 .split{display:grid;grid-template-columns:320px minmax(0,1fr);gap:16px;align-items:start}
 @media(max-width:800px){.split{grid-template-columns:1fr}}
@@ -175,6 +174,51 @@ button.userbtn{margin:0;padding:6px 10px;flex:none;font-size:13px;background:tra
 .srvpop[hidden]{display:none}
 .mcat{display:block;font-size:11px;color:var(--mut);text-transform:uppercase;margin:10px 8px 2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .epick .eguild{display:none}
+.fc{min-width:0}
+:where(.fgrid){display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));column-gap:16px;align-items:start}
+.fgrid>*{grid-column:1/-1}
+.fgrid>.fcell:not(.full){grid-column:auto}
+.fgrid>.fcell:not(.full):has(label.chk){align-self:end}
+.lrow.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,400px);gap:16px;align-items:start}
+.lrow.split>.fform{min-width:0}
+.lrow.split>.pvside{position:sticky;top:12px;min-width:0}
+@media(max-width:1100px){.lrow.split{grid-template-columns:1fr}.lrow.split>.pvside{position:static}}
+.tpauthor{display:flex;gap:8px;align-items:center;font-weight:600;font-size:13px;margin-bottom:6px}
+.tpav{width:22px;height:22px;border-radius:50%;background:#9146ff;flex:none}
+.tptitle{font-weight:600;color:#00a8fc;margin-bottom:4px}
+.tpfields{display:flex;gap:28px;margin:8px 0 0}
+.tpfields b{display:block;font-size:12px}
+.tpimg{aspect-ratio:16/9;border-radius:6px;background:linear-gradient(135deg,#3a2a6e,#9146ff);color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px;margin-top:8px}
+.tpfoot{font-size:11px;color:var(--mut);margin-top:8px}
+.tpbtn{display:inline-block;margin-top:6px;padding:6px 14px;border:1px solid var(--bd);border-radius:4px;font-size:13px;background:rgba(127,127,127,.15)}
+.rte.compact .tools>button[data-c=channel]{display:inline-block}
+.rte .chanrow{display:none}
+.card.simple{max-width:820px;display:block}
+.card.simple>.fc:not(.full){display:grid;grid-template-columns:minmax(160px,1fr) minmax(200px,1.1fr);gap:4px 16px;align-items:center;padding:10px 0;border-top:1px solid var(--bd)}
+.card.simple>.fc:not(.full)>label:first-child{margin:0}
+.card.simple>.fc:not(.full)>label.chk,.card.simple>.fc:not(.full)>.hint{grid-column:1/-1}
+.card.simple>.fc.full{padding:6px 0}
+.list[data-list=pairs]>.lrow{display:grid;grid-template-columns:140px minmax(0,1fr) auto;gap:6px;align-items:center;padding:0;border:0;background:none;margin-top:4px}
+.list[data-list=pairs] label{display:none}
+.list[data-list=pairs]>.lrow>.rm{margin:0;padding:4px 9px}
+.rmprev{border:1px solid var(--bd);border-radius:8px;padding:10px;margin:8px 0;background:rgba(127,127,127,.06)}
+.rmhead{display:flex;gap:8px;align-items:center;font-size:13px;flex-wrap:wrap}
+.rmhead img{width:22px;height:22px;border-radius:50%}
+.rmhead small{color:var(--mut)}
+.rmhead button.rmrefresh{margin:0 0 0 auto;padding:2px 8px;background:transparent;color:var(--fg);border:1px solid var(--bd)}
+.rmtext{margin:8px 0 0;word-break:break-word;max-height:140px;overflow:auto}
+.rmtext img{max-width:100%;max-height:160px;border-radius:6px;margin-top:6px;display:block}
+.rmreacts{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+button.rmchip{margin:0;padding:3px 9px;display:inline-flex;gap:6px;align-items:center;background:rgba(127,127,127,.15);color:var(--fg);border:1px solid transparent;border-radius:8px;font-size:13px}
+button.rmchip:hover{border-color:var(--ac)}
+button.rmchip.on{background:rgba(88,101,242,.22);border-color:var(--ac)}
+button.rmchip.ghost{background:transparent;border:1px dashed var(--bd)}
+button.rmchip img{width:20px;height:20px;object-fit:contain}
+button.rmchip small{color:var(--mut)}
+.rmwarn{color:#e0a21a;font-size:12px;margin-top:6px}
+.rte.compact .tools>button[data-c=emoji],.rte.compact .tools>button[data-c=channel]{display:none}
+.rte.compact:focus-within .tools>button{display:inline-block}
+.rte.compact:not(:focus-within) .tools{display:none}
 </style></head><body><main>
 <h1>Bot Control Panel</h1>
 <div id="pageMain">
@@ -256,6 +300,10 @@ function pickerHtml(f, rows) {
 }
 
 function field(f, v, attr = 'data-k') {
+  const wide = ['markdown', 'list', 'preview', 'heading'].includes(f.type) || f.wide || String(f.label || '').length > 70;
+  return '<div class="fc' + (wide ? ' full' : '') + '">' + field0(f, v, attr) + '</div>';
+}
+function field0(f, v, attr = 'data-k') {
   return fieldBase(f, v, attr) + (f.help ? `<p class="hint">${esc(f.help)}</p>` : '');
 }
 
@@ -1158,6 +1206,7 @@ function updateDpv(row) {
   const el = row.querySelector('.dpv');
   if (!el) return;
   const map = JSON.parse(el.dataset.map), vars = JSON.parse(el.dataset.vars || '[]');
+  if (map.kind === 'twitch') return twitchPreview(row, el);
   const guildName = (guilds.find(g => g.id === ($('#g').value || guilds[0]?.id)))?.name || 'Your Server';
   const ph = Object.fromEntries(vars.map(v => [v.key, v.sample === '$server' ? guildName : v.sample]));
   const get = k => row.querySelector(`[data-sub="${map[k]}"]`)?.value || '';
@@ -1177,6 +1226,7 @@ function updateDpv(row) {
   }
   el.innerHTML = html ? '<div class="dlabel">Preview</div>' + html : '';
 }
+['input', 'change'].forEach(ev => document.addEventListener(ev, e => { const r = e.target.closest?.('.lrow.split'); if (r) updateDpv(r); }));
 function refreshPreviews() { document.querySelectorAll('.lrow').forEach(updateDpv); }
 document.addEventListener('input', e => { const row = e.target.closest?.('.lrow'); if (row) updateDpv(row); });
 document.addEventListener('rte-change', e => { const row = e.target.closest?.('.lrow'); if (row) updateDpv(row); });
@@ -1326,6 +1376,154 @@ document.addEventListener('click', e => {
 });
 
 /* module list (left) + the selected module's settings (right) */
+/* Reaction Roles: the real message and its reactions under each link; click a reaction to give it a role */
+const rmCache = new Map();   // link -> { at, data, error }
+const rmKey = raw => { const s = String(raw || '').trim(); return /(\d{17,20})/.exec(s)?.[1] || s.replace(/\uFE0F/g, ''); };
+const rmEmoji = tok => { const m = /^<(a?):(\w+):(\d+)>$/.exec(tok); return m ? '<img src="https://cdn.discordapp.com/emojis/' + m[3] + (m[1] ? '.gif' : '.webp') + '?size=48" alt="">' : esc(tok); };
+function rmPairs(row) {
+  return [...row.querySelectorAll('[data-list="pairs"]>.lrow')].map(r => {
+    const sel = r.querySelector('[data-sub="roleId"]'), tok = (r.querySelector('[data-sub="emoji"]')?.value || '').trim();
+    return { key: rmKey(tok), tok, role: sel?.value ? sel.selectedOptions[0]?.textContent || '' : '' };
+  }).filter(p => p.key);
+}
+function rmHtml(hit, pairs, active) {
+  if (!hit) return '<p class="hint">Paste a message link to see the message and its reactions here.</p>';
+  if (hit.error) return '<div class="err">' + esc(hit.error) + '</div>';
+  const d = hit.data;
+  const seen = new Set();
+  const chips = d.reactions.map(r => {
+    const tok = r.id ? '<' + (r.animated ? 'a' : '') + ':' + r.name + ':' + r.id + '>' : r.name, key = r.id || rmKey(r.name), p = pairs.find(x => x.key === key);
+    seen.add(key);
+    return '<button type="button" class="rmchip' + (p ? ' on' : '') + '" data-key="' + esc(key) + '" data-tok="' + esc(tok) + '" title="' + (p ? 'Change the role for this emoji' : 'Give this emoji a role') + '">' + rmEmoji(tok) + '<small>' + d.reactions.find(x => x === r).count + '</small>' + (p && p.role ? '<small>→ ' + esc(p.role) + '</small>' : '') + '</button>';
+  });
+  const ghosts = pairs.filter(p => !seen.has(p.key)).map(p => '<button type="button" class="rmchip ghost" data-key="' + esc(p.key) + '" data-tok="' + esc(p.tok) + '" title="Not on the message yet: the bot adds it when you save">' + rmEmoji(p.tok) + (p.role ? '<small>→ ' + esc(p.role) + '</small>' : '') + '</button>');
+  const text = d.content ? mdToHtml(d.content) : '';
+  const extra = d.images.map(u => '<img src="' + esc(u) + '" alt="">').join('') + d.embeds.map(e => '<div class="hint">▎' + esc(e.title || e.description || 'embed') + '</div>').join('');
+  return '<div class="rmhead">' + (d.author.avatar ? '<img src="' + esc(d.author.avatar) + '" alt="">' : '') + '<b>' + esc(d.author.name) + '</b><small>#' + esc(d.channel) + '</small><a href="' + esc(d.url) + '" target="_blank" rel="noopener">open ↗</a><button type="button" class="rmrefresh" title="Reload the message and reactions">↻</button></div>'
+    + (d.guildId !== active ? '<div class="rmwarn">This message is in another server (' + esc(d.guildName) + '). It will not work here.</div>' : '')
+    + (text || extra ? '<div class="rmtext">' + text + extra + '</div>' : '')
+    + '<div class="rmreacts">' + (chips.concat(ghosts).join('') || '<small class="hint">No reactions yet. Add an emoji and role below and the bot reacts for you.</small>') + '</div>';
+}
+async function refreshRM(row, force) {
+  const box = row.querySelector('.rmprev'), input = row.querySelector('[data-sub="link"]');
+  if (!box || !input) return;
+  const link = input.value.trim();
+  let hit = link ? rmCache.get(link) : null;
+  const active = typeof activeGuild === 'string' ? activeGuild : '';
+  if (link && (!hit || force || Date.now() - hit.at > 60000)) {
+    if (!hit?.data) box.innerHTML = '<p class="hint">Loading message…</p>';
+    try {
+      const r = await fetch('/api/message?link=' + encodeURIComponent(link)), j = await r.json().catch(() => ({}));
+      hit = { at: Date.now(), data: r.ok ? j : null, error: r.ok ? '' : (j.error || 'Could not load the message') };
+    } catch (e) { hit = { at: Date.now(), data: null, error: e.message }; }
+    rmCache.set(link, hit);
+    if (input.value.trim() !== link) return;   // the link changed while loading
+  }
+  box.innerHTML = rmHtml(hit, rmPairs(row), active);
+}
+function enhanceRR() {
+  document.querySelectorAll('#mods>.card[data-id="reactionRoles"] .lrow').forEach(row => {
+    const link = row.querySelector('[data-sub="link"]');
+    if (!link || link.closest('.lrow') !== row || row.dataset.rm) return;
+    row.dataset.rm = '1';
+    let c = link.closest('.fc') || link;
+    while (c.parentElement && c.parentElement !== row && c.parentElement.children.length === 1) c = c.parentElement;
+    const box = document.createElement('div'); box.className = 'rmprev';
+    c.after(box);
+    refreshRM(row);
+  });
+  document.querySelectorAll('.list[data-list=pairs]>.lrow>.rm:not([data-x])').forEach(b => { b.dataset.x = '1'; b.textContent = '✕'; b.title = 'Remove'; });
+}
+let rmTimer = null;
+document.addEventListener('input', e => {
+  const row = e.target.closest?.('.lrow[data-rm]'); if (!row) return;
+  if (e.target.matches('[data-sub="link"]')) { clearTimeout(rmTimer); rmTimer = setTimeout(() => refreshRM(row), 700); }
+  else refreshRM(row);
+});
+document.addEventListener('change', e => { const row = e.target.closest?.('.lrow[data-rm]'); if (row && !e.target.matches('[data-sub="link"]')) refreshRM(row); });
+document.addEventListener('click', e => {
+  const row = e.target.closest?.('.lrow[data-rm]');
+  if (!row) return;
+  if (e.target.closest('.rmrefresh')) { refreshRM(row, true); return; }
+  const chip = e.target.closest('.rmchip');
+  if (!chip) { if (e.target.closest('.add,.rm')) setTimeout(() => refreshRM(row), 0); return; }
+  const list = row.querySelector('[data-list="pairs"]');
+  const rows = () => [...list.children].filter(r => r.classList.contains('lrow'));
+  let pr = rows().find(r => rmKey(r.querySelector('[data-sub="emoji"]')?.value) === chip.dataset.key);
+  if (!pr) pr = rows().find(r => !(r.querySelector('[data-sub="emoji"]')?.value || '').trim() && !r.querySelector('[data-sub="roleId"]')?.value);   // reuse an empty line
+  if (!pr) { row.querySelector('[data-add="pairs"]')?.click(); pr = rows().pop(); }
+  if (!pr) return;
+  const em = pr.querySelector('[data-sub="emoji"]');
+  if (rmKey(em.value) !== chip.dataset.key) { em.value = chip.dataset.tok; em.dispatchEvent(new Event('input', { bubbles: true })); }
+  const sel = pr.querySelector('[data-sub="roleId"]');
+  pr.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  sel?.focus();
+});
+
+function twitchPreview(row, el) {
+  const val = k => row.querySelector('[data-sub="' + k + '"]');
+  const txt = k => val(k)?.value || '';
+  const on = k => (val(k) ? val(k).checked : true);
+  const login = txt('name').trim().replace(/^https?:\/\/(www\.)?twitch\.tv\//i, '').replace(/^@/, '') || 'yourchannel';
+  const ph = { streamer: login, title: 'Playing with viewers!', game: 'Just Chatting', viewers: '123', url: 'https://twitch.tv/' + login };
+  const fill = t => String(t || '').replace(/\{(\w+)\}/g, (m, k) => (k in ph ? ph[k] : m));
+  const pings = [];
+  if (val('pingEveryone')?.checked) pings.push('<span class="mention">@everyone</span>');
+  row.querySelectorAll('[data-list="pingRoles"] [data-sub="roleId"]').forEach(s => { const o = s.selectedOptions[0]; if (o && o.value) pings.push('<span class="mention">' + esc(o.textContent) + '</span>'); });
+  const msg = fill(txt('message')).trim();
+  let html = '';
+  if (msg || pings.length) html += '<div class="dm">' + (msg ? mdToHtml(msg) : '') + (pings.length ? '<div>' + pings.join(' ') + '</div>' : '') + '</div>';
+  const c = txt('embedColor').trim(), color = /^#?[0-9a-f]{6}$/i.test(c) ? '#' + c.replace('#', '') : '#9146ff';
+  const title = on('showTitle') ? fill(txt('embedTitle') || '{title}') : '', desc = fill(txt('embedDesc')).trim();
+  let e = '';
+  if (on('showAuthor')) e += '<div class="tpauthor"><span class="tpav"></span>' + esc(login) + ' is now live on Twitch!</div>';
+  if (title) e += '<div class="tptitle">' + mdInline(title) + '</div>';
+  if (desc) e += '<div class="dd">' + mdToHtml(desc) + '</div>';
+  if (on('showGame') || on('showViewers')) e += '<div class="tpfields">' + (on('showGame') ? '<div><b>Game</b>' + esc(ph.game) + '</div>' : '') + (on('showViewers') ? '<div><b>Viewers</b>' + esc(ph.viewers) + '</div>' : '') + '</div>';
+  if (on('showPreview')) e += '<div class="tpimg">Live stream preview</div>';
+  if (on('showFooter')) e += '<div class="tpfoot">twitch.tv · Today</div>';
+  if (e) html += '<div class="dembed" style="border-left-color:' + color + '">' + e + '</div>';
+  if (on('showButton')) html += '<div class="tpbtn">' + esc(txt('buttonLabel') || 'Watch Stream') + ' ↗</div>';
+  el.innerHTML = '<div class="dlabel">Preview</div>' + (html || '<p class="hint">Nothing would be posted: turn something on.</p>');
+}
+
+function gridify() {
+  // rows with a preview: the form goes left, the preview sits on the right and stays in view while you scroll
+  document.querySelectorAll('.lrow:not([data-split])').forEach(row => {
+    const pv = row.querySelector('.dpv');
+    row.dataset.split = pv && pv.closest('.lrow') === row ? '1' : '0';
+    if (row.dataset.split !== '1') return;
+    let pvCell = pv;
+    while (pvCell.parentElement && pvCell.parentElement !== row) pvCell = pvCell.parentElement;
+    const form = document.createElement('div');
+    form.className = 'fform';
+    [...row.children].forEach(c => { if (c !== pvCell) form.appendChild(c); });
+    row.classList.add('split'); pvCell.classList.add('pvside');
+    row.append(form, pvCell);
+  });
+  document.querySelectorAll('.fc:not([data-g])').forEach(fc => {
+    fc.dataset.g = '1';
+    let cell = fc;
+    while (cell.parentElement?.classList.contains('fld') && cell.parentElement.children.length === 1) cell = cell.parentElement;
+    cell.classList.add('fcell');
+    if (fc.classList.contains('full')) cell.classList.add('full');
+    const p = cell.parentElement, d = p && getComputedStyle(p).display;
+    if (p && !p.classList.contains('split') && (d === 'block' || d === 'none' || d === 'flow-root')) p.classList.add('fgrid');
+  });
+  document.querySelectorAll('.tools>button[data-c=channel]:not([data-l])').forEach(b => { b.dataset.l = '1'; b.textContent = '# Channel'; });
+  // a module with only a few simple settings (no lists, previews or section headings) gets the compact settings layout
+  document.querySelectorAll('#mods>.card:not([data-simple])').forEach(card => {
+    const cells = [...card.querySelectorAll(':scope>.fc')];
+    if (!cells.length) return;
+    card.dataset.simple = '1';
+    const heavy = cells.some(c => c.matches('.full') && c.querySelector('.list,.dpv,h3.sec,.lpick'));
+    if (cells.length <= 6 && !heavy) card.classList.add('simple');
+  });
+  if (typeof enhanceRR === 'function') enhanceRR();
+  if (typeof srvName === 'function') document.querySelectorAll('optgroup').forEach(og => { if (og.label === srvName()) og.replaceWith(...og.childNodes); });
+}
+new MutationObserver(gridify).observe(document.body, { childList: true, subtree: true });
+
 const SEND_ID = '_send';
 let selMod = store.get('selMod') || '', sideSig = '';
 function showSelected() {
