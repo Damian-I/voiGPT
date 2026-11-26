@@ -5,16 +5,20 @@ import { getModuleConfig } from '../config.js';
 import { getStreams, getUsers, parseLogin, credsFrom } from '../twitch.js';
 import twitchLive from './twitchLive.js';
 
-const FILE = path.join(process.env.DATA_DIR || './data', 'twitchNotify.json');
+const DIR = process.env.DATA_DIR || './data';
+const fileFor = () => path.join(DIR, ctx?.guildId ? `twitchNotify.${ctx.guildId}.json` : 'twitchNotify.json');   // one state file per server
 const PURPLE = 0x9146ff;
 let ctx = null;
 let timer = null;
 let state = {};            // login -> { streamId, channelId, messageId, misses }
 let status = { running: false, live: false, title: '', lastCheck: null, error: null };
 
-const load = () => { try { state = JSON.parse(fs.readFileSync(FILE, 'utf8')) || {}; } catch { state = {}; } };
+const load = () => {
+  for (const f of [fileFor(), path.join(DIR, 'twitchNotify.json')]) { try { state = JSON.parse(fs.readFileSync(f, 'utf8')) || {}; return; } catch { /* try the next file */ } }
+  state = {};
+};
 function save() {
-  try { fs.mkdirSync(path.dirname(FILE), { recursive: true }); fs.writeFileSync(FILE + '.tmp', JSON.stringify(state)); fs.renameSync(FILE + '.tmp', FILE); }
+  try { const f = fileFor(); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f + '.tmp', JSON.stringify(state)); fs.renameSync(f + '.tmp', f); }
   catch (e) { ctx?.log('twitchNotify: could not save state:', e.message); }
 }
 

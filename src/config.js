@@ -4,15 +4,19 @@ import path from 'node:path';
 const DIR = process.env.DATA_DIR || './data';
 const FILE = path.join(DIR, 'config.json');
 const DEFAULT_CHANGE_MINUTES = 60;   // matches the botStatus schema default
-let cfg = { modules: {} };
+// cfg.modules = bot-wide modules (and the old shared settings, until migrated); cfg.guilds[serverId][moduleId] = per-server settings
+let cfg = { modules: {}, guilds: {} };
 
 export function loadConfig() {
   fs.mkdirSync(DIR, { recursive: true });
   try { cfg = JSON.parse(fs.readFileSync(FILE, 'utf8')); } catch { /* first run */ }
   cfg.modules ||= {};
+  cfg.guilds ||= {};
   migrateWelcome();
   migrateSplitModules();
 }
+
+const write = () => fs.writeFileSync(FILE, JSON.stringify(cfg, null, 2));
 
 // The old single "Welcome, Leave & Boost" module is now three modules; carry the saved settings over once.
 function migrateWelcome() {
@@ -32,18 +36,42 @@ function migrateWelcome() {
   cfg.modules.serverBoost ??= { enabled: on(w.boostEnabled), channelId: w.boostChannelId ?? '', messages: w.boostMessages ?? [], ...common };
   delete cfg.modules.welcome;
   try { fs.copyFileSync(FILE, FILE + '.pre-split.bak'); } catch { /* nothing to back up */ }
-  fs.writeFileSync(FILE, JSON.stringify(cfg, null, 2));
+  write();
 }
 
-export function getModuleConfig(mod) {
+// Bot-wide modules: getModuleConfig(mod). Per-server modules: getModuleConfig(mod, serverId).
+export function getModuleConfig(mod, guildId) {
   const defaults = { enabled: false };
   for (const f of mod.schema) if (f.type !== 'heading') defaults[f.key] = f.default ?? '';
-  return { ...defaults, ...(cfg.modules[mod.id] || {}) };
+  const saved = guildId ? cfg.guilds[guildId]?.[mod.id] : cfg.modules[mod.id];
+  return { ...defaults, ...(saved || {}) };
 }
 
-export function setModuleConfig(id, value) {
-  cfg.modules[id] = value;
-  fs.writeFileSync(FILE, JSON.stringify(cfg, null, 2));
+export function setModuleConfig(id, value, guildId) {
+  if (guildId) (cfg.guilds[guildId] ||= {})[id] = value;
+  else cfg.modules[id] = value;
+  write();
+}
+
+// Settings used to be one shared set for the whole bot. Once the bot knows its servers, every server gets
+// its own copy of them (so nothing changes for anyone), and the shared copy is removed.
+export function migrateToGuilds(guildIds, moduleIds) {
+  if (!guildIds.length) return;
+  let changed = false;
+  for (const id of moduleIds) {
+    const legacy = cfg.modules[id];
+    if (!legacy) continue;
+    for (const gid of guildIds) {
+      cfg.guilds[gid] ||= {};
+      cfg.guilds[gid][id] ??= JSON.parse(JSON.stringify(legacy));
+    }
+    delete cfg.modules[id];
+    changed = true;
+  }
+  if (changed) {
+    try { if (!fs.existsSync(FILE + '.pre-servers.bak')) fs.copyFileSync(FILE, FILE + '.pre-servers.bak'); } catch { /* nothing to back up */ }
+    write();
+  }
 }
 
 // Secrets come from environment variables, or from <DATA_DIR>/secrets.json (never committed to git).
@@ -120,6 +148,6 @@ function migrateSplitModules() {
 
   if (changed) {
     try { if (!fs.existsSync(FILE + '.pre-modules.bak')) fs.copyFileSync(FILE, FILE + '.pre-modules.bak'); } catch { /* nothing to back up */ }
-    fs.writeFileSync(FILE, JSON.stringify(cfg, null, 2));
+    write();
   }
 }

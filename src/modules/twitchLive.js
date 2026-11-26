@@ -51,6 +51,7 @@ async function check() {
 
 export default {
   id: 'twitchLive',
+  scope: 'global',   // the bot has one status for all servers
   name: 'Twitch Live Indicator',
   description: 'Shows the purple "Streaming" status while one of your Twitch channels is live. It replaces the Bot Status while the stream is on. With several channels, the first live one in the list is shown.',
   schema: [

@@ -166,16 +166,26 @@ button.userbtn{margin:0;padding:6px 10px;flex:none;font-size:13px;background:tra
 .mdot.on{background:#2a9d4a}
 .mdot.warn{background:#e0a21a}
 #pane>.card{margin-bottom:0}
+.grid{position:relative}
+.srvbtn{margin:0;padding:3px 12px;display:inline-flex;gap:8px;align-items:center;background:transparent;color:var(--fg);font-size:13px;cursor:pointer}
+.srvbtn:hover{border-color:var(--ac)}
+.srvbtn img,.srvitem img{width:18px;height:18px;border-radius:50%}
+.srvbtn small{color:var(--mut)}
+.srvpop{position:absolute;right:16px;top:60px;z-index:50;width:min(320px,92vw);max-height:60vh;overflow:auto;background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:8px;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+.srvpop[hidden]{display:none}
+.mcat{display:block;font-size:11px;color:var(--mut);text-transform:uppercase;margin:10px 8px 2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.epick .eguild{display:none}
 </style></head><body><main>
 <h1>Bot Control Panel</h1>
 <div id="pageMain">
 <div class="grid">
 <div id="bot" class="card"></div>
+<div id="srvPop" class="srvpop" hidden></div>
 <div class="split">
 <div class="card sidelist"><input id="modFilter" placeholder="Search modules…" style="margin-bottom:8px"><div id="modItems"></div></div>
 <div id="pane">
-<div id="send" class="card"><h2>Send a message</h2><p>Post as the bot to any channel it can write in.</p>
-<label>Server</label><select id="g"></select>
+<div id="send" class="card"><h2>Send a message</h2><p>Post as the bot to any channel it can write in on this server.</p>
+<select id="g" hidden></select>
 <label>Channel</label><select id="c"></select>
 <label>Message</label>
 <div id="sendEditor"><textarea class="rte-src"></textarea></div>
@@ -299,6 +309,7 @@ function renderCommandsPage() {
   const pill = $('#cmdStatus');
   pill.textContent = live ? (s.error ? 'ENABLED · CHECK' : 'ENABLED') : 'DISABLED';
   pill.className = 'pill' + (live && !s.error ? ' live' : '');
+  { const h = document.querySelector('#pageCommands .dmhead h2'); if (h) h.textContent = 'Commands · ' + srvName(); }
 
   const globalFields = m.schema.filter(f => f.key !== 'commands' && f.key !== 'responses');
   const slash = s.slash || {};
@@ -362,14 +373,17 @@ function renderCommandsPage() {
 function render(state) {
   const b = state.bot;
   botInfo = b;
+  servers = state.servers || [];
+  if (state.guildId && state.guildId !== activeGuild) { activeGuild = state.guildId; store.set('activeGuild', activeGuild); }
+  renderSrvPop();
   sendEd.setHeader((b.tag || 'Bot').split('#')[0]);
-  $('#bot').innerHTML = `<div class="row"><h2>${b.ready ? esc(b.tag) : 'Connecting…'}</h2><span class="barRight"><a class="dmbtn" href="#commands">⚙ Commands</a><a class="dmbtn" href="#dms">✉ DMs${b.dmUnread ? ` <span class="badge">${b.dmUnread}</span>` : ''}</a><span class="pill">${b.ready ? `${b.guilds} server(s) · ${b.ping}ms` : 'offline'}</span></span></div>`;
+  $('#bot').innerHTML = `<div class="row"><h2>${b.ready ? esc(b.tag) : 'Connecting…'}</h2><span class="barRight"><a class="dmbtn" href="#commands">⚙ Commands</a><a class="dmbtn" href="#dms">✉ DMs${b.dmUnread ? ` <span class="badge">${b.dmUnread}</span>` : ''}</a>${serverPill(b)}</span></div>`;
   mods = state.modules;
   if (editing) return;
   $('#mods').innerHTML = mods.filter(m => m.id !== 'commands').map(m => {
     const s = m.status;
     return `<div class="card" data-id="${m.id}">
-      <div class="row"><h2>${esc(m.name)}</h2>
+      <div class="row"><h2>${esc(m.name)}${m.scope === 'global' ? ' <span class="tag">all servers</span>' : ''}</h2>
         <span>${s?.live ? '<span class="pill live">LIVE</span> ' : ''}<label class="chk" style="display:inline-flex;margin:0"><input type="checkbox" data-k="enabled" ${m.config.enabled ? 'checked' : ''}> Enabled</label></span></div>
       <p>${esc(m.description)}</p>
       ${m.schema.map(f => field(f, m.config[f.key])).join('')}
@@ -533,8 +547,9 @@ function fillChannels() {
 async function loadGuilds() {
   try {
     const data = await (await fetch('/api/guilds')).json();
-    const sig = JSON.stringify(data);
-    guilds = data;
+    const sig = activeGuild + JSON.stringify(data);
+    guilds = data.filter(g => g.id === activeGuild);
+    if (!guilds.length) guilds = data.slice(0, 1);   // only the selected server is ever shown
     if (sig !== guildSig) {          // only rebuild the dropdowns when something actually changed
       guildSig = sig;
       const prev = $('#g').value || store.get('sendGuild');
@@ -1278,6 +1293,38 @@ $('#dmClear').addEventListener('click', async () => {
 });
 
 /* two pages, switched by the address hash: #  = panel, #dms = DMs, #dms/<userId> = one conversation */
+/* servers: the top bar picks the server the whole panel works on; every /api/state and /api/modules call carries it */
+let activeGuild = store.get('activeGuild') || '', servers = [];
+const _fetch = window.fetch.bind(window);
+window.fetch = (u, o) => (typeof u === 'string' && /^\/api\/(state|modules\/)/.test(u) ? _fetch(u + (u.includes('?') ? '&' : '?') + 'guildId=' + encodeURIComponent(activeGuild), o) : _fetch(u, o));
+const srvName = () => servers.find(s => s.id === activeGuild)?.name || 'No server';
+const srvIcon = s => s?.icon ? '<img src="' + esc(s.icon) + '" alt="">' : '🖥';
+function serverPill(b) {
+  if (!b.ready) return '<span class="pill">offline</span>';
+  return '<button type="button" class="pill srvbtn" id="srvBtn" title="Switch server">' + srvIcon(servers.find(s => s.id === activeGuild)) + '<b>' + esc(srvName()) + '</b><small>' + servers.length + ' server' + (servers.length === 1 ? '' : 's') + ' · ' + b.ping + 'ms</small> ▾</button>';
+}
+function renderSrvPop() {
+  const pop = $('#srvPop');
+  if (!pop || pop.hidden) return;
+  pop.innerHTML = servers.map(s => '<button type="button" class="mitem srvitem' + (s.id === activeGuild ? ' on' : '') + '" data-id="' + esc(s.id) + '">' + srvIcon(s) + '<span class="mn">' + esc(s.name) + '</span></button>').join('') || '<p>The bot is not in any server.</p>';
+}
+function switchServer(id) {
+  $('#srvPop').hidden = true;
+  if (id === activeGuild) return;
+  if (editing && !confirm('Discard your unsaved changes and switch server?')) return;
+  activeGuild = id; store.set('activeGuild', id);
+  editing = false; guildSig = ''; sideSig = ''; dm.sig = '';
+  Object.keys(pickSel).forEach(k => delete pickSel[k]);
+  load(); loadGuilds();
+}
+document.addEventListener('click', e => {
+  const pop = $('#srvPop');
+  if (e.target.closest('#srvBtn')) { pop.hidden = !pop.hidden; renderSrvPop(); return; }
+  const it = e.target.closest('#srvPop .srvitem');
+  if (it) { switchServer(it.dataset.id); return; }
+  if (!e.target.closest('#srvPop')) pop.hidden = true;
+});
+
 /* module list (left) + the selected module's settings (right) */
 const SEND_ID = '_send';
 let selMod = store.get('selMod') || '', sideSig = '';
@@ -1287,11 +1334,15 @@ function showSelected() {
 }
 function renderSide() {
   const q = $('#modFilter').value.trim().toLowerCase();
-  const items = [{ id: SEND_ID, name: 'Send a message', description: 'Post as the bot', dot: '' }]
-    .concat(mods.filter(m => m.id !== 'commands').map(m => ({ id: m.id, name: m.name, description: m.description, dot: !m.config.enabled ? '' : m.status?.error ? 'warn' : 'on' })));
-  if (!items.some(i => i.id === selMod)) selMod = items[0].id;
-  const html = items.filter(i => !q || (i.name + ' ' + i.description).toLowerCase().includes(q)).map(i =>
-    '<button type="button" class="mitem' + (i.id === selMod ? ' on' : '') + '" data-id="' + esc(i.id) + '" title="' + (i.id === SEND_ID ? '' : i.dot === 'on' ? 'Enabled' : i.dot === 'warn' ? 'Enabled, needs attention' : 'Disabled') + '"><span class="mn">' + esc(i.name) + '</span>' + (i.id === SEND_ID ? '' : '<span class="mdot ' + i.dot + '"></span>') + '</button>').join('') || '<p>No modules match.</p>';
+  const dotOf = m => !m.config.enabled ? '' : m.status?.error ? 'warn' : 'on';
+  const item = m => ({ id: m.id, name: m.name, description: m.description, dot: dotOf(m) });
+  const own = [{ id: SEND_ID, name: 'Send a message', description: 'Post as the bot', dot: null }].concat(mods.filter(m => m.id !== 'commands' && m.scope !== 'global').map(item));
+  const all = mods.filter(m => m.scope === 'global').map(item);
+  if (![...own, ...all].some(i => i.id === selMod)) selMod = own[0].id;
+  const keep = i => !q || (i.name + ' ' + i.description).toLowerCase().includes(q);
+  const row = i => '<button type="button" class="mitem' + (i.id === selMod ? ' on' : '') + '" data-id="' + esc(i.id) + '" title="' + (i.dot === null ? '' : i.dot === 'on' ? 'Enabled' : i.dot === 'warn' ? 'Enabled, needs attention' : 'Disabled') + '"><span class="mn">' + esc(i.name) + '</span>' + (i.dot === null ? '' : '<span class="mdot ' + i.dot + '"></span>') + '</button>';
+  const sect = (title, list) => list.some(keep) ? '<small class="mcat">' + esc(title) + '</small>' + list.filter(keep).map(row).join('') : '';
+  const html = sect(srvName(), own) + sect('All servers', all) || '<p>No modules match.</p>';
   if (html !== sideSig) { sideSig = html; $('#modItems').innerHTML = html; }
   showSelected();
 }

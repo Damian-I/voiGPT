@@ -66,6 +66,10 @@ The bot needs **Send Messages**, **Embed Links**, **Moderate Members** (timeouts
 - **Twitch Live Indicator**: shows the purple "Streaming" status while a channel is live. Add as many channels as you like; pick one from the dropdown to edit it. If several are live, the first in the list wins. `{twitch}` in command responses uses the first channel.
 - **Twitch Notifications**: posts a message plus an embed (stream preview, game, viewers) with a **Watch stream** button when a channel goes live. Every channel has its own message, embed text, colour, button text and optional role / @everyone ping, and can post in its own Discord channel. Leave the credentials blank to reuse the Live Indicator's. The bot needs **Embed Links** (and **Mention Everyone** if you use @everyone). State is kept in `data/twitchNotify.json` so restarts never repost.
 
+## Servers
+The bot can be in several servers. The pill at the top of the panel shows the server you are working on; click it to switch. Every module's settings (and the Commands page) belong to that server only, so each server can have its own greetings, roles, commands and Twitch notifications. **Bot Status** and the **Twitch Live Indicator** are the exceptions: the bot has one status for all servers, so they are listed under "All servers". When you update, the settings you already had are copied to every server the bot is in, so nothing changes until you edit them.
+
 ## Adding features
+- A module that should be bot-wide instead of per-server: add `scope: 'global'` to it.
 - A module: create `src/modules/yourThing.js` (copy the shape of `twitchLive.js`) and register it in `src/modules/index.js`. The panel builds its form from the module's `schema`.
 - A prefix command: create `src/commands/yourCommand.js` (copy `av.js`; the shape is documented in `src/commands/index.js`) and add it to the list there.

@@ -103,7 +103,7 @@ function twitchChannel() {
 /* ------------------------- simple text responses -------------------------- */
 
 const responseRows = () => (ctx.config.responses = listOf(ctx.config.responses));
-const persist = () => { setModuleConfig('commands', ctx.config); scheduleSlashSync(); };
+const persist = () => { setModuleConfig('commands', ctx.config, ctx.guildId); scheduleSlashSync(); };
 const nameTaken = n => entries(ctx.config).some(e => e.main === n || e.alts.includes(n));
 
 function validName(raw) {

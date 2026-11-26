@@ -8,8 +8,9 @@ let client = null;
 let posts = {};            // original message id -> starboard message id
 const chain = new Map();   // per-message queue so quick reactions don't create duplicate posts
 
-const load = () => { try { posts = JSON.parse(fs.readFileSync(FILE, 'utf8')); } catch { posts = {}; } };
-const save = () => fs.writeFileSync(FILE, JSON.stringify(posts));
+const fileFor = () => path.join(process.env.DATA_DIR || './data', ctx?.guildId ? `starboard.${ctx.guildId}.json` : 'starboard.json');   // one file per server
+const load = () => { for (const f of [fileFor(), FILE]) { try { posts = JSON.parse(fs.readFileSync(f, 'utf8')); return; } catch { /* try the next one */ } } posts = {}; };
+const save = () => fs.writeFileSync(fileFor(), JSON.stringify(posts));
 
 // The picker writes a Discord token (<:name:id>), but older configs hold a bare name or ID.
 const emojiKey = raw => /(\d{17,20})/.exec(String(raw || ''))?.[1] || String(raw || '').replace(/\uFE0F/g, '').trim();

@@ -1,6 +1,7 @@
 import { Client, Events, GatewayIntentBits, Partials } from 'discord.js';
-import { loadConfig, getModuleConfig, getSecret } from './config.js';
+import { loadConfig, getSecret, migrateToGuilds } from './config.js';
 import { modules } from './modules/index.js';
+import { createManager } from './manager.js';
 import { startWeb } from './web.js';
 import { initDms } from './dms.js';
 import { initPresence } from './presence.js';
@@ -24,18 +25,16 @@ const log = (...a) => console.log(new Date().toISOString(), ...a);
 initDms(client, log);
 initPresence(client);
 
-const manager = {
-  async apply(mod) {
-    await mod.stop?.();
-    const config = getModuleConfig(mod);
-    if (config.enabled && client.isReady()) await mod.start({ client, config, log });
-  },
-};
+const manager = createManager(client, log, modules);
 
 client.once(Events.ClientReady, async () => {
   log(`Logged in as ${client.user.tag}`);
-  for (const m of modules) await manager.apply(m);
+  // Settings used to be shared by every server; give each server a copy of them once.
+  migrateToGuilds([...client.guilds.cache.keys()], modules.filter(m => m.scope !== 'global').map(m => m.id));
+  await manager.startAll();
 });
+client.on(Events.GuildCreate, g => manager.startGuild(g.id).catch(e => log('guild start failed:', e.message)));
+client.on(Events.GuildDelete, g => manager.stopGuild(g.id).catch(() => {}));
 
 startWeb(client, manager, Number(process.env.PORT) || 3000);
 client.login(token).catch(e => {

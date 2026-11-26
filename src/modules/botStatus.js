@@ -39,6 +39,7 @@ function pick() {
 
 export default {
   id: 'botStatus',
+  scope: 'global',   // the bot has one status for all servers
   name: 'Bot Status',
   description: 'What the bot shows under its name: online, idle or do-not-disturb, plus an optional "Playing / Watching / Listening to / Competing in" line. Add several activity texts to switch between them randomly. A live Twitch stream temporarily replaces it.',
   schema: [

@@ -25,12 +25,14 @@ export function clearMutes(guildId, userId) {
   save();
 }
 
-// Called every few seconds: remove the mute role from anyone whose time is up.
+// Called every few seconds by each server's Commands module: only handles mutes for the servers that client can see.
 export async function expireMutes(client) {
   const now = Date.now();
   for (const [key, m] of Object.entries(mutes)) {
     if (!m.until || m.until > now) continue;
-    const member = await client.guilds.cache.get(m.guildId)?.members.fetch(m.userId).catch(() => null);
+    const guild = client.guilds.cache.get(m.guildId);
+    if (!guild) continue;   // another server's mute: its own Commands module handles it
+    const member = await guild.members.fetch(m.userId).catch(() => null);
     if (member?.roles.cache.has(m.roleId)) await member.roles.remove(m.roleId, 'Timed mute expired').catch(() => {});
     delete mutes[key];
     save();

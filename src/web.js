@@ -15,6 +15,8 @@ const INVITE_PERMS = new PermissionsBitField([
   PermissionFlagsBits.ManageRoles,
 ]).bitfield;
 
+const isGlobal = mod => mod.scope === 'global';
+
 function mask(mod, cfg) {
   const out = { ...cfg };
   for (const f of mod.schema) if (f.type === 'password' && out[f.key]) out[f.key] = MASK;
@@ -37,6 +39,11 @@ export function startWeb(client, manager, port) {
     const id = client.application?.id || client.user?.id;
     return id ? `https://discord.com/oauth2/authorize?client_id=${id}&scope=bot%20applications.commands&permissions=${INVITE_PERMS}` : '';
   };
+  // The server the panel is working on: the one asked for (?guildId=), else the first one the bot is in.
+  const pickGuild = req => {
+    const want = String(req.query.guildId || '');
+    return client.guilds.cache.has(want) ? want : (client.guilds.cache.first()?.id ?? '');
+  };
   const app = express();
   app.use(express.json());
 
@@ -53,11 +60,15 @@ export function startWeb(client, manager, port) {
   app.use(express.static(pub));
 
   app.get('/api/state', (req, res) => {
+    const gid = pickGuild(req);
     res.json({
       bot: { ready: client.isReady(), tag: client.user?.tag ?? null, guilds: client.guilds.cache.size, ping: client.ws.ping, dmUnread: unreadTotal(), invite: inviteUrl() },
+      servers: [...client.guilds.cache.values()].map(g => ({ id: g.id, name: g.name, icon: g.iconURL({ size: 32, extension: 'png' }) })),
+      guildId: gid,
       modules: modules.map(m => ({
         id: m.id, name: m.name, description: m.description, schema: m.schema, actions: m.actions || [],
-        config: mask(m, getModuleConfig(m)), status: m.getStatus?.() ?? null,
+        scope: isGlobal(m) ? 'global' : 'guild',
+        config: mask(m, getModuleConfig(m, isGlobal(m) ? undefined : gid)), status: manager.statusOf(m, gid),
       })),
     });
   });
@@ -65,7 +76,9 @@ export function startWeb(client, manager, port) {
   app.put('/api/modules/:id', async (req, res) => {
     const mod = modules.find(m => m.id === req.params.id);
     if (!mod) return res.sendStatus(404);
-    const old = getModuleConfig(mod);
+    const gid = isGlobal(mod) ? undefined : pickGuild(req);
+    if (!isGlobal(mod) && !gid) return res.status(400).json({ error: 'The bot is not in any server' });
+    const old = getModuleConfig(mod, gid);
     const next = { enabled: !!req.body.enabled };
     for (const f of mod.schema) {
       if (f.type === 'heading') continue;
@@ -75,8 +88,8 @@ export function startWeb(client, manager, port) {
       if (f.type === 'list') v = cleanList(f, v);
       next[f.key] = v ?? f.default ?? (f.type === 'list' ? [] : '');
     }
-    setModuleConfig(mod.id, next);
-    await manager.apply(mod);
+    setModuleConfig(mod.id, next, gid);
+    await manager.apply(mod, gid);
     res.json({ ok: true });
   });
 
@@ -127,7 +140,9 @@ export function startWeb(client, manager, port) {
   app.post('/api/modules/:id/actions/:action', async (req, res) => {
     const mod = modules.find(m => m.id === req.params.id);
     if (!mod?.runAction || !mod.actions?.some(a => a.id === req.params.action)) return res.sendStatus(404);
-    try { res.json({ ok: true, message: (await mod.runAction(req.params.action, req.body)) || 'Done' }); }
+    const inst = manager.instance(mod, isGlobal(mod) ? undefined : pickGuild(req));
+    if (!inst) return res.status(400).json({ error: 'Pick a server first' });
+    try { res.json({ ok: true, message: (await inst.runAction(req.params.action, req.body)) || 'Done' }); }
     catch (e) { res.status(400).json({ error: e.message }); }
   });
 
