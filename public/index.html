@@ -219,6 +219,21 @@ button.rmchip small{color:var(--mut)}
 .rte.compact .tools>button[data-c=emoji],.rte.compact .tools>button[data-c=channel]{display:none}
 .rte.compact:focus-within .tools>button{display:inline-block}
 .rte.compact:not(:focus-within) .tools{display:none}
+.sendgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,420px);gap:16px;align-items:start}
+@media(max-width:1100px){.sendgrid{grid-template-columns:1fr}}
+.sendprev{position:sticky;top:12px;display:flex;flex-direction:column;max-height:560px;border:1px solid var(--bd);border-radius:10px;background:var(--bg);overflow:hidden}
+.chead{padding:8px 12px;border-bottom:1px solid var(--bd);font-weight:600;font-size:14px}
+#chanPrev{overflow:auto;padding:6px 12px 10px;flex:1 1 auto;min-height:160px}
+.cmsg{display:flex;gap:10px;padding:5px 0;font-size:14px}
+.cmsg>img.cav{width:32px;height:32px;border-radius:50%;flex:none}
+.cmsg .cbody{min-width:0;word-break:break-word}
+.cmsg .cbody small{color:var(--mut);margin-left:6px;font-size:11px}
+.cmsg .cbody img.cimg{display:block;max-width:100%;max-height:140px;border-radius:6px;margin-top:4px}
+.cmsg .cbody .dembed{max-width:100%}
+.cmsg.draft{background:rgba(88,101,242,.14);border-radius:8px;padding:6px;margin-top:8px}
+.botbadge{background:var(--ac);color:#fff;border-radius:4px;padding:0 4px;font-size:10px;margin-left:6px;vertical-align:1px}
+#dmDraft{max-width:100%;margin:10px 0 0}
+#dmDraft .dmbody{outline:1px dashed var(--ac)}
 </style></head><body><main>
 <h1>Bot Control Panel</h1>
 <div id="pageMain">
@@ -229,12 +244,17 @@ button.rmchip small{color:var(--mut)}
 <div class="card sidelist"><input id="modFilter" placeholder="Search modules…" style="margin-bottom:8px"><div id="modItems"></div></div>
 <div id="pane">
 <div id="send" class="card"><h2>Send a message</h2><p>Post as the bot to any channel it can write in on this server.</p>
+<div class="sendgrid">
+<div class="sendform">
 <select id="g" hidden></select>
 <label>Channel</label><select id="c"></select>
 <label>Message</label>
 <div id="sendEditor"><textarea class="rte-src"></textarea></div>
 <label class="chk"><input type="checkbox" id="mn"> Allow mentions to ping (enables the @ button)</label>
-<button id="sendBtn">Send</button><div id="sendMsg"></div></div>
+<button id="sendBtn">Send</button><div id="sendMsg"></div>
+</div>
+<div class="sendprev"><div class="chead" id="chanHead">Channel preview</div><div id="chanPrev"></div></div>
+</div></div>
 <div id="mods"></div>
 </div>
 </div>
@@ -644,7 +664,7 @@ function mdInline(s, ph) {
   s = s.replace(/\\([\\*_~`|>#\-\[\]()])/g, (_, c) => keep(esc(c)));
   s = s.replace(/<(a?):(\w+):(\d+)>/g, (raw, a, n, id) => keep('<img class="emoji" data-e="' + esc(raw) + '" src="https://cdn.discordapp.com/emojis/' + id + (a ? '.gif' : '.webp') + '?size=48" alt=":' + esc(n) + ':">'));
   s = s.replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g, (_, t, u) => keep('<a href="' + esc(u) + '">' + esc(t) + '</a>'));
-  s = s.replace(/https?:\/\/[^\s<>*|]+/g, u => keep('<a href="' + esc(u) + '">' + esc(u) + '</a>'));
+  s = s.replace(/https?:\/\/[^\s<>*|]+/g, u => { let tail = ''; while (/(?:~~|__)$/.test(u)) { tail = u.slice(-2) + tail; u = u.slice(0, -2); } return keep('<a href="' + esc(u) + '">' + esc(u) + '</a>') + tail; });
   const roleOf = id => { for (const g of guilds) { const r = (g.mentionRoles || []).find(x => x.id === id); if (r) return r; } return null; };
   const pill = (raw, label, color) => keep('<span class="mention" contenteditable="false" data-e="' + esc(raw) + '"' + (color ? ' style="color:' + esc(color) + '"' : '') + '>' + esc(label) + '</span>');
   const chanOf = id => { for (const g of guilds) { const c = (g.mentionChannels || g.channels || []).find(x => x.id === id); if (c) return c; } return null; };
@@ -666,8 +686,16 @@ function mdInline(s, ph) {
   return s;
 }
 
+function spreadSpans(text) {
+  return text.replace(/(?<!\\)(\|\||\*\*\*|\*\*|__|~~)([\s\S]+?)(?<!\\)\1/g, (m, mk, body) => {
+    const lines = body.split('\n');
+    if (lines.length < 2 || lines.slice(1).some(l => /^(> ?|#{1,3} |[-*] )/.test(l))) return m;
+    return lines.map(l => (l.trim() ? mk + l + mk : l)).join('\n');
+  });
+}
+
 function mdBlocks(text, ph) {
-  const lines = text.split('\n');
+  const lines = spreadSpans(text).split('\n');
   let html = '', i = 0, m;
   while (i < lines.length) {
     if (/^> ?/.test(lines[i])) {
@@ -706,7 +734,7 @@ function mdToHtml(md, ph) {
 
 const BLOCKS = new Set(['DIV', 'P', 'BLOCKQUOTE', 'UL', 'OL', 'LI', 'PRE', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6']);
 const escText = s => s.split(/(https?:\/\/[^\s<>*|]+)/).map((p, i) => i % 2 ? p : p.replace(/([\\*_~`|])/g, '\\$1')).join('');
-const mark = (m, s) => { const x = /^(\s*)([\s\S]*?)(\s*)$/.exec(s); return x[2] ? x[1] + m + x[2] + m + x[3] : s; };
+const mark = (m, s) => String(s).split('\n').map(l => { const x = /^(\s*)([\s\S]*?)(\s*)$/.exec(l); return x[2] ? x[1] + m + x[2] + m + x[3] : l; }).join('\n');
 const trimNl = s => s.replace(/^\n+|\n+$/g, '');
 
 function kidsMd(n) {
@@ -1343,6 +1371,55 @@ $('#dmClear').addEventListener('click', async () => {
 });
 
 /* two pages, switched by the address hash: #  = panel, #dms = DMs, #dms/<userId> = one conversation */
+/* Send a message: a mini view of the channel, ending with your draft as it will look */
+const cprev = { key: '', at: 0, items: [], error: '' };
+const cmsgHtml = (m, draft) => '<div class="cmsg' + (draft ? ' draft' : '') + '"><img class="cav" src="' + esc(m.author.avatar || '') + '" alt=""><div class="cbody"><b>' + esc(m.author.name) + '</b>' + (m.author.bot ? '<span class="botbadge">BOT</span>' : '') + '<small>' + (draft ? 'preview' : esc(new Date(m.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }))) + '</small>'
+  + (m.content ? '<div>' + mdToHtml(m.content) + '</div>' : '')
+  + (m.images || []).filter(httpUrl).map(u => '<img class="cimg" src="' + esc(u) + '" alt="">').join('')
+  + (m.files || []).map(f => '<div class="hint">📎 ' + esc(f) + '</div>').join('')
+  + (m.embeds || []).map(e => '<div class="dembed"' + (/^#[0-9a-f]{6}$/i.test(e.color) ? ' style="border-left-color:' + e.color + '"' : '') + '>' + (e.title ? '<div class="dt">' + esc(e.title) + '</div>' : '') + (e.description ? '<div class="dd">' + esc(e.description) + '</div>' : '') + (httpUrl(e.image) ? '<img class="dimg" src="' + esc(e.image) + '" alt="">' : '') + '</div>').join('')
+  + '</div></div>';
+function renderChanPrev() {
+  const box = $('#chanPrev'); if (!box) return;
+  const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
+  const draft = sendEd.value.trim();
+  const me = { author: { name: (botInfo.tag || 'Bot').split('#')[0], avatar: botInfo.avatar || '', bot: true }, content: draft };
+  $('#chanHead').textContent = $('#c').selectedOptions[0] ? $('#c').selectedOptions[0].textContent : 'Channel preview';
+  box.innerHTML = (cprev.error ? '<div class="err">' + esc(cprev.error) + '</div>' : cprev.items.map(m => cmsgHtml(m)).join(''))
+    + (draft ? cmsgHtml(me, true) : '<p class="hint">Your message shows up here as you type.</p>');
+  if (atBottom || draft) box.scrollTop = box.scrollHeight;
+}
+async function loadChanPrev() {
+  const g = $('#g').value, c = $('#c').value;
+  cprev.key = g + ':' + c; cprev.at = Date.now();
+  if (!g || !c) { cprev.items = []; cprev.error = ''; return renderChanPrev(); }
+  try {
+    const r = await fetch('/api/channel-messages?guildId=' + encodeURIComponent(g) + '&channelId=' + encodeURIComponent(c)), j = await r.json().catch(() => ({}));
+    if (cprev.key !== g + ':' + c) return;
+    cprev.items = r.ok ? j : []; cprev.error = r.ok ? '' : (j.error || 'Could not load the channel');
+  } catch (e) { cprev.items = []; cprev.error = e.message; }
+  renderChanPrev();
+}
+$('#sendEditor').addEventListener('rte-change', renderChanPrev);
+$('#sendEditor').addEventListener('input', renderChanPrev);
+$('#sendBtn').addEventListener('click', () => { setTimeout(renderChanPrev, 300); setTimeout(loadChanPrev, 1500); });
+setInterval(() => {
+  if (selMod !== SEND_ID || document.hidden || $('#pageMain').hidden) return;
+  if (cprev.key !== $('#g').value + ':' + $('#c').value || Date.now() - cprev.at > 10000) loadChanPrev();
+}, 1000);
+
+/* DMs: a preview of the reply you are typing, shown as a bubble under the chat */
+$('#dmMsgs').insertAdjacentHTML('afterend', '<div id="dmDraft" class="dmmsg bot" hidden></div>');
+let dmDraftSeen = null;
+setInterval(() => {
+  const v = dm.editor ? dm.editor.value.trim() : '';
+  if (v === dmDraftSeen) return;
+  dmDraftSeen = v;
+  const box = $('#dmDraft');
+  box.hidden = !v;
+  box.innerHTML = v ? '<div class="dmbody">' + mdToHtml(v) + '</div><small>Preview · not sent yet</small>' : '';
+}, 400);
+
 /* servers: the top bar picks the server the whole panel works on; every /api/state and /api/modules call carries it */
 let activeGuild = store.get('activeGuild') || '', servers = [];
 const _fetch = window.fetch.bind(window);

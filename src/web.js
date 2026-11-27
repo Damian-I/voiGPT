@@ -62,7 +62,7 @@ export function startWeb(client, manager, port) {
   app.get('/api/state', (req, res) => {
     const gid = pickGuild(req);
     res.json({
-      bot: { ready: client.isReady(), tag: client.user?.tag ?? null, guilds: client.guilds.cache.size, ping: client.ws.ping, dmUnread: unreadTotal(), invite: inviteUrl() },
+      bot: { ready: client.isReady(), tag: client.user?.tag ?? null, avatar: client.user?.displayAvatarURL({ size: 64, extension: 'png' }) ?? '', guilds: client.guilds.cache.size, ping: client.ws.ping, dmUnread: unreadTotal(), invite: inviteUrl() },
       servers: [...client.guilds.cache.values()].map(g => ({ id: g.id, name: g.name, icon: g.iconURL({ size: 32, extension: 'png' }) })),
       guildId: gid,
       modules: modules.map(m => ({
@@ -144,6 +144,26 @@ export function startWeb(client, manager, port) {
     if (!inst) return res.status(400).json({ error: 'Pick a server first' });
     try { res.json({ ok: true, message: (await inst.runAction(req.params.action, req.body)) || 'Done' }); }
     catch (e) { res.status(400).json({ error: e.message }); }
+  });
+
+  // The latest messages in a channel, for the "Send a message" preview.
+  app.get('/api/channel-messages', async (req, res) => {
+    const g = client.guilds.cache.get(String(req.query.guildId || ''));
+    const ch = g?.channels.cache.get(String(req.query.channelId || ''));
+    if (!ch?.isTextBased()) return res.status(404).json({ error: 'Channel not found' });
+    try {
+      const msgs = await ch.messages.fetch({ limit: 8 });
+      res.json([...msgs.values()].reverse().map(m => ({
+        id: m.id, at: m.createdTimestamp,
+        author: { name: m.member?.displayName ?? m.author.globalName ?? m.author.username, avatar: m.author.displayAvatarURL({ size: 64, extension: 'png' }), bot: m.author.bot },
+        content: (m.content || '').slice(0, 800),
+        images: [...m.attachments.values()].filter(a => a.contentType?.startsWith('image/')).slice(0, 2).map(a => a.url),
+        files: [...m.attachments.values()].filter(a => !a.contentType?.startsWith('image/')).slice(0, 3).map(a => a.name || 'file'),
+        embeds: m.embeds.slice(0, 2).map(e => ({ title: e.title || '', description: (e.description || '').slice(0, 200), image: e.image?.url || e.thumbnail?.url || '', color: e.hexColor || '' })),
+      })));
+    } catch (e) {
+      res.status(400).json({ error: /missing (access|permissions)/i.test(e.message) ? 'The bot cannot read this channel (it needs View Channel and Read Message History)' : e.message });
+    }
   });
 
   // The message behind a reaction-roles link, with its current reactions (so the panel can show and validate it).
