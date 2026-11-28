@@ -234,6 +234,10 @@ button.rmchip small{color:var(--mut)}
 .botbadge{background:var(--ac);color:#fff;border-radius:4px;padding:0 4px;font-size:10px;margin-left:6px;vertical-align:1px}
 #dmDraft{max-width:100%;margin:10px 0 0}
 #dmDraft .dmbody{outline:1px dashed var(--ac)}
+:where(.fgrid){align-items:end}
+.fgrid>.fcell:not(.full):has(label.chk){padding-bottom:7px}
+.fcell label.chk{margin:0}
+.fgrid>.fcell:not(.full):has(.hint){grid-column:1/-1}
 </style></head><body><main>
 <h1>Bot Control Panel</h1>
 <div id="pageMain">
