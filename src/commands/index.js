@@ -6,6 +6,7 @@
 //   run(msg, args, env)           env = { client, config, log, prefix(), isAdmin(member), usage(msg, name), listFor(member, { slash }), responses }
 import help from './help.js';
 import av from './av.js';
+import emoji from './emoji.js';
 import mute from './mute.js';
 import unmute from './unmute.js';
 import kick from './kick.js';
@@ -13,4 +14,4 @@ import ban from './ban.js';
 import unban from './unban.js';
 import cmd from './cmd.js';
 
-export const builtins = [help, av, mute, unmute, kick, ban, unban, cmd];
+export const builtins = [help, av, emoji, mute, unmute, kick, ban, unban, cmd];

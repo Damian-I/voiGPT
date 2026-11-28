@@ -333,10 +333,10 @@ export default {
       help: 'Typing / in Discord shows every enabled command that is not admin-only. Admin-only commands are never registered as / commands; use them with the prefix. Once, re-invite the bot with the applications.commands scope using the invite link on this page.' },
 
     { key: 'hAccess', label: 'Access', type: 'heading' },
-    { key: 'admins', label: 'Admins (roles/users who can bypass restrictions and use every command)', type: 'list', default: [], addLabel: '+ Add admin', fields: TARGET_FIELDS },
-    { key: 'managers', label: 'Response managers (roles/users who can create, edit and remove simple responses with the cmd command, besides admins)', type: 'list', default: [], addLabel: '+ Add manager', fields: TARGET_FIELDS },
-    { key: 'allowed', label: 'Default allowed roles/users (blank = everyone can use non-admin-only commands)', type: 'list', default: [], addLabel: '+ Add someone',
-      help: 'Used by any command that has no roles/users of its own. Admins always bypass this list.', fields: TARGET_FIELDS },
+    { key: 'admins', label: 'Admins', type: 'list', default: [], addLabel: '+ Add admin', help: 'Roles or people who can use every command. People with Administrator or Manage Server are always admins.', fields: TARGET_FIELDS },
+    { key: 'managers', label: 'Response managers', type: 'list', default: [], addLabel: '+ Add manager', help: 'Besides admins, who can create, edit and remove simple responses from Discord with the cmd command.', fields: TARGET_FIELDS },
+    { key: 'allowed', label: 'Default allowed roles and people', type: 'list', default: [], addLabel: '+ Add someone',
+      help: 'Who can use any command that has no list of its own. Blank means everyone. Admins always can.', fields: TARGET_FIELDS },
 
     { key: 'commands', label: 'Commands', type: 'list', default: [], addLabel: '+ Add command', help: 'Rename a command, add aliases, choose who can use it, and edit its help text.',
       fields: [
@@ -365,11 +365,12 @@ export default {
     { key: 'muteMode', label: 'Mute method', type: 'select', options: ['timeout', 'role'], default: 'timeout',
       help: 'timeout = Discord’s built-in timeout (max 28 days). role = assign a mute role you create with Send Messages disabled.' },
     { key: 'muteRole', label: 'Mute role (only used in role mode)', type: 'role' },
-    { key: 'defaultMuteMinutes', label: 'Default mute length when no duration is given (minutes)', type: 'number', default: 10 },
-    { key: 'maxMuteMinutes', label: 'Maximum mute length (minutes, max 40320)', type: 'number', default: 40320 },
-    { key: 'banDeleteSeconds', label: 'Ban: delete recent message history (seconds, 0 = none, max 604800)', type: 'number', default: 0 },
+    { key: 'defaultMuteMinutes', label: 'Default mute length (minutes)', type: 'number', default: 10 },
+    { key: 'maxMuteMinutes', label: 'Longest allowed mute (minutes)', type: 'number', default: 40320 },
+    { key: 'banDeleteSeconds', label: 'Delete messages when banning (seconds)', help: '0 keeps them. The most Discord allows is 604800 (7 days).', type: 'number', default: 0 },
     { key: 'logChannel', label: 'Moderation log channel (optional)', type: 'channel' },
-    { key: 'twitchChannel', label: 'Twitch channel for {twitch} (leave blank to use the Twitch Live Indicator channel)', type: 'text' },
+    { key: 'hResp', label: 'Responses', type: 'heading' },
+    { key: 'twitchChannel', label: 'Twitch channel for {twitch}', type: 'text', placeholder: 'yourchannel', help: 'Leave blank to use the first channel of the Twitch Live Indicator.' },
   ],
   actions: [
     { id: 'check', label: 'Check configuration' },

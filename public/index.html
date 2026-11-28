@@ -238,6 +238,16 @@ button.rmchip small{color:var(--mut)}
 .fgrid>.fcell:not(.full):has(label.chk){padding-bottom:7px}
 .fcell label.chk{margin:0}
 .fgrid>.fcell:not(.full):has(.hint){grid-column:1/-1}
+.cmdsplit{display:grid!important;grid-template-columns:320px minmax(0,1fr)!important;gap:16px;align-items:start}
+@media(max-width:900px){.cmdsplit{grid-template-columns:1fr!important}}
+#cmdSettings.cmdside{position:sticky;top:12px;margin:0;max-height:calc(100vh - 90px);display:flex;flex-direction:column;overflow:hidden}
+#cmdSettings.cmdside #cmdItems{flex:1 1 auto;min-height:120px;overflow:auto;margin:8px 0}
+.cmdfoot{border-top:1px solid var(--bd);padding-top:8px}
+#cmdList{margin:0}
+.cmdview[hidden]{display:none}
+.mitem .lock{font-size:11px}
+.mitem.addresp{color:var(--ac);border:1px dashed var(--bd)}
+.fld>.fc>label:first-child{margin-top:0}
 </style></head><body><main>
 <h1>Bot Control Panel</h1>
 <div id="pageMain">
@@ -373,32 +383,89 @@ async function saveCommandsPage() {
   } catch (e) { setMsg('Could not reach the bot: ' + e.message, 'err'); }
 }
 
+/* ---------- Commands page: list on the left, the selected item on the right ---------- */
+let cmdSel = '';   // set from storage on first render
+const cmdRows = kind => [...document.querySelectorAll('#cmdList [data-list="' + kind + '"]>.lrow')];
+
+function applyCmdSel() {
+  if (!document.querySelector('#cmdList [data-view="' + cmdSel + '"], #cmdList .lrow[data-key="' + cmdSel + '"]')) cmdSel = 'general';
+  const kind = cmdSel.startsWith('r:') ? 'responses' : cmdSel.startsWith('c:') ? 'commands' : cmdSel;
+  document.querySelectorAll('#cmdList .cmdview').forEach(v => { v.hidden = v.dataset.view !== kind; });
+  ['responses', 'commands'].forEach(k => cmdRows(k).forEach(r => { r.style.display = r.dataset.key === cmdSel ? '' : 'none'; }));
+  document.querySelectorAll('#cmdItems .mitem').forEach(x => x.classList.toggle('on', x.dataset.id === cmdSel));
+}
+
+function rebuildCmdSide() {
+  const side = $('#cmdItems');
+  if (!side) return;
+  const pfx = (($('#pageCommands [data-k="prefix"]') || {}).value || '?');
+  const q = (($('#cmdFilter') || {}).value || '').trim().toLowerCase();
+  cmdRows('responses').forEach((r, i) => { r.dataset.key = 'r:' + i; });
+  cmdRows('commands').forEach(r => { r.dataset.key = 'c:' + ((r.querySelector('[data-sub="base"]') || {}).value || ''); });
+  const rowItem = r => {
+    const name = ((r.querySelector('[data-sub="name"]') || {}).value || '').trim(), en = r.querySelector('[data-sub="enabled"]'), ad = r.querySelector('[data-sub="adminOnly"]');
+    return { id: r.dataset.key, label: pfx + (name || (r.dataset.key.startsWith('r:') ? 'new-response' : r.dataset.key.slice(2))), on: !en || en.checked, admin: !!(ad && ad.checked) };
+  };
+  const match = i => !q || i.label.toLowerCase().includes(q);
+  const item = (id, label, lock, on) => '<button type="button" class="mitem' + (id === cmdSel ? ' on' : '') + '" data-id="' + esc(id) + '"><span class="mn">' + esc(label) + '</span>' + (lock ? '<span class="lock" title="Admins only">🔒</span>' : '') + (on === null ? '' : '<span class="mdot' + (on ? ' on' : '') + '"></span>') + '</button>';
+  const sect = t => '<small class="mcat">' + t + '</small>';
+  const html = sect('Settings')
+    + [['general', 'General'], ['access', 'Access'], ['moderation', 'Moderation'], ['respsettings', 'Responses']].filter(x => !q || x[1].toLowerCase().includes(q)).map(x => item(x[0], x[1], false, null)).join('')
+    + sect('Simple responses') + cmdRows('responses').map(rowItem).filter(match).map(i => item(i.id, i.label, i.admin, i.on)).join('')
+    + '<button type="button" class="mitem addresp" data-id="_add"><span class="mn">+ Add response</span></button>'
+    + sect('Built-in commands') + cmdRows('commands').map(rowItem).filter(match).map(i => item(i.id, i.label, i.admin, i.on)).join('');
+  if (side.dataset.sig !== html) { side.dataset.sig = html; side.innerHTML = html; }
+  applyCmdSel();
+}
+
+function addCmdResponse() {
+  const list = document.querySelector('#cmdList [data-list="responses"]');
+  if (!list) return;
+  list.insertAdjacentHTML('beforeend', rowHtml({ fields: JSON.parse(list.dataset.fields) }));
+  initEditors($('#cmdList')); syncTargetFields($('#pageCommands')); refreshPreviews();
+  editing = true;
+  cmdSel = 'r:' + (cmdRows('responses').length - 1);
+  store.set('cmdSel', cmdSel);
+  rebuildCmdSide();
+  const name = document.querySelector('#cmdList .lrow[data-key="' + cmdSel + '"] [data-sub="name"]');
+  if (name) name.focus();
+}
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('#cmdItems .mitem');
+  if (b) {
+    if (b.dataset.id === '_add') addCmdResponse();
+    else { cmdSel = b.dataset.id; store.set('cmdSel', cmdSel); applyCmdSel(); }
+    return;
+  }
+  if (e.target.closest('#cmdList .rm')) setTimeout(rebuildCmdSide, 0);
+});
+['input', 'change'].forEach(ev => document.addEventListener(ev, e => { if (e.target.id === 'cmdFilter' || (e.target.closest && e.target.closest('#cmdList'))) rebuildCmdSide(); }));
+
 function renderCommandsPage() {
+  if (!cmdSel) cmdSel = store.get('cmdSel') || 'general';
   const m = mods.find(x => x.id === 'commands');
-  if (!m) { $('#cmdSettings').innerHTML = '<p>Loading…</p>'; $('#cmdList').innerHTML = ''; return; }
+  const side = $('#cmdSettings'), pane = $('#cmdList');
+  if (!m) { side.innerHTML = '<p>Loading…</p>'; pane.innerHTML = ''; return; }
   const c = m.config, s = m.status || {};
-  const live = !!c.enabled;
-  const pill = $('#cmdStatus');
+  const live = !!c.enabled, pill = $('#cmdStatus');
   pill.textContent = live ? (s.error ? 'ENABLED · CHECK' : 'ENABLED') : 'DISABLED';
   pill.className = 'pill' + (live && !s.error ? ' live' : '');
-  { const h = document.querySelector('#pageCommands .dmhead h2'); if (h) h.textContent = 'Commands · ' + srvName(); }
+  { const t = document.querySelector('#pageCommands .dmhead h2'); if (t) t.textContent = 'Commands · ' + srvName(); }
+  const keepFilter = ($('#cmdFilter') || {}).value || '';
 
-  const globalFields = m.schema.filter(f => f.key !== 'commands' && f.key !== 'responses');
+  // the module's own settings, split into General / Access / Moderation by the schema's headings
+  const groups = { general: [], access: [], moderation: [], responses: [] };
+  let cur = 'general';
+  m.schema.forEach(f => {
+    if (f.type === 'heading') { if (f.key === 'hAccess') cur = 'access'; else if (f.key === 'hMod') cur = 'moderation'; else if (f.key === 'hResp') cur = 'responses'; return; }
+    if (f.key !== 'commands' && f.key !== 'responses') groups[cur].push(f);
+  });
   const slash = s.slash || {};
-  const slashHtml = `<div class="slashbox">
-    <div class="row"><b>Slash commands (/)</b><small>${c.slashCommands === false ? 'OFF' : `${esc(String(slash.guilds ?? 0))} server(s) · ${esc(String(slash.count ?? 0))} commands`}</small></div>
-    <p class="hint">${slash.error && c.slashCommands !== false ? esc(slash.error) : 'Type / in Discord to see these. Admin-only commands are not registered as / commands at all and only work with the prefix. Changes appear after Save, or use Refresh.'}</p>
-    ${botInfo.invite ? `<a class="invitelink" href="${esc(botInfo.invite)}" target="_blank" rel="noopener noreferrer">Invite bot with / support →</a>` : ''}
-  </div>`;
-  $('#cmdSettings').innerHTML = `
-    <div class="cmdbar"><h2>Settings</h2><label class="chk" style="margin:0"><input type="checkbox" data-k="enabled" ${c.enabled ? 'checked' : ''}> Enabled</label></div>
-    ${globalFields.map(f => field(f, c[f.key])).join('')}
-    ${slashHtml}
-    ${s.error ? `<div class="err">${esc(s.error)}</div>` : ''}
-    <button type="button" id="cmdSave" class="save">Save commands</button>
-    ${(m.actions || []).map(a => `<button type="button" class="act" data-a="${a.id}" style="margin-left:6px">${esc(a.label)}</button>`).join('')}
-    <div id="cmdMsg" class="amsg"></div>`;
-  if (cmdMsg) { const out = $('#cmdMsg'); out.className = 'amsg ' + cmdMsg.kind; out.textContent = cmdMsg.text; }
+  const slashHtml = '<div class="slashbox"><div class="row"><b>Slash commands (/)</b><small>' + (c.slashCommands === false ? 'OFF' : esc(String(slash.guilds == null ? 0 : slash.guilds)) + ' server(s) · ' + esc(String(slash.count == null ? 0 : slash.count)) + ' commands') + '</small></div>'
+    + '<p class="hint">' + (slash.error && c.slashCommands !== false ? esc(slash.error) : 'Type / in Discord to see these. Admin-only commands are not registered as / commands at all and only work with the prefix. Changes appear after Save, or use Refresh.') + '</p>'
+    + (botInfo.invite ? '<a class="invitelink" href="' + esc(botInfo.invite) + '" target="_blank" rel="noopener noreferrer">Invite bot with / support →</a>' : '') + '</div>';
+  const view = (id, title, intro, fields, extra) => '<div class="cmdview" data-view="' + id + '"><h2>' + title + '</h2>' + (intro ? '<p class="hint">' + intro + '</p>' : '') + fields.map(f => field(f, c[f.key])).join('') + (extra || '') + '</div>';
 
   const saved = Array.isArray(c.commands) ? c.commands : [];
   const info = Array.isArray(s.commands) ? s.commands : [];
@@ -407,39 +474,42 @@ function renderCommandsPage() {
   const responses = Array.isArray(c.responses) ? c.responses : [];
   const targetField = cmdFields.find(f => f.key === 'targets') || { fields: [] };
   const commandRow = i => {
-    const row = saved.find(r => String(r?.base || r?.name || '').toLowerCase() === i.name) || {};
-    const name = row.name ?? i.name;
+    const row = saved.find(r => String((r && (r.base || r.name)) || '').toLowerCase() === i.name) || {};
+    const name = row.name == null ? i.name : row.name;
     const targets = Array.isArray(row.targets) ? row.targets : [];
     const tag = i.manager ? '<span class="tag">admins + response managers</span>' : i.adminOnly ? '<span class="tag">admin only by default</span>' : '';
-    return `<div class="lrow cmdrow">
-      <input type="hidden" data-sub="base" value="${esc(i.name)}">
-      <div class="cmdhead">
-        <div class="fld"><label>Command name</label><div class="cmdnamewrap"><span class="cmdprefix">${esc(String(c.prefix || '?'))}</span><input type="text" data-sub="name" value="${esc(name)}" placeholder="${esc(i.name)}"></div><small class="cmdorigin">Original: <b>${esc(i.name)}</b>${i.usage ? ` · ${esc(i.usage)}` : ''}${tag}</small></div>
-        <div class="fld">${field({ key: 'aliases', label: 'Aliases (comma separated)', type: 'text', placeholder: 'e.g. av, pic' }, row.aliases || '', 'data-sub')}</div>
-        <div class="fld cmdchecks">
-          ${field({ key: 'enabled', label: 'Enabled', type: 'boolean', default: true }, row.enabled ?? true, 'data-sub')}
-          ${field({ key: 'adminOnly', label: 'Admins only', type: 'boolean', default: !!i.adminOnly }, row.adminOnly ?? !!i.adminOnly, 'data-sub')}
-        </div>
-      </div>
-      <div class="fld">${field({ key: 'description', label: 'Help text', type: 'text', default: i.description }, row.description ?? i.description, 'data-sub')}</div>
-      <div class="fld">
-        <label>Who can use <small>(blank = global allowed list)</small></label>
-        <div class="list cmdtargets" data-list="targets" data-fields="${esc(JSON.stringify(targetField.fields))}">${targets.map(t => rowHtml(targetField, t)).join('')}</div>
-        <button type="button" class="add" data-add="targets">+ Add role/user</button>
-      </div>
-    </div>`;
+    return '<div class="lrow cmdrow"><input type="hidden" data-sub="base" value="' + esc(i.name) + '"><div class="cmdhead">'
+      + '<div class="fld"><label>Command name</label><div class="cmdnamewrap"><span class="cmdprefix">' + esc(String(c.prefix || '?')) + '</span><input type="text" data-sub="name" value="' + esc(name) + '" placeholder="' + esc(i.name) + '"></div><small class="cmdorigin">Original: <b>' + esc(i.name) + '</b>' + (i.usage ? ' · ' + esc(i.usage) : '') + tag + '</small></div>'
+      + '<div class="fld">' + field({ key: 'aliases', label: 'Aliases (comma separated)', type: 'text', placeholder: 'e.g. av, pic' }, row.aliases || '', 'data-sub') + '</div>'
+      + '<div class="fld cmdchecks">' + field({ key: 'enabled', label: 'Enabled', type: 'boolean', default: true }, row.enabled == null ? true : row.enabled, 'data-sub') + field({ key: 'adminOnly', label: 'Admins only', type: 'boolean', default: !!i.adminOnly }, row.adminOnly == null ? !!i.adminOnly : row.adminOnly, 'data-sub') + '</div></div>'
+      + '<div class="fld">' + field({ key: 'description', label: 'Help text', type: 'text', default: i.description }, row.description == null ? i.description : row.description, 'data-sub') + '</div>'
+      + '<div class="fld"><label>Who can use <small>(blank = global allowed list)</small></label><div class="list cmdtargets" data-list="targets" data-fields="' + esc(JSON.stringify(targetField.fields)) + '">' + targets.map(t => rowHtml(targetField, t)).join('') + '</div><button type="button" class="add" data-add="targets">+ Add role/user</button></div></div>';
   };
-  $('#cmdList').innerHTML = `
-    <div class="cmdbar"><h2>Simple responses</h2><small>${responses.length} saved</small></div>
-    <p class="hint">Commands that just send a message. Use the Insert buttons for placeholders like the user's name or the Twitch channel. Managers can also create and edit these in Discord with <b>${esc(String(c.prefix || '?'))}cmd add|edit|remove|list</b>.</p>
-    <div class="list" data-list="responses" data-fields="${esc(JSON.stringify(respField.fields))}">${responses.map(r => rowHtml(respField, r)).join('')}</div>
-    <button type="button" class="add" data-add="responses">+ Add response</button>
-    <div class="cmdbar" style="margin-top:22px"><h2>Built-in commands</h2><small>${info.length} available</small></div>
-    <p class="hint">Rename a command or add aliases. <b>Admins only</b> commands never appear in the / menu and are only listed in <b>${esc(String(c.prefix || '?'))}help</b> for people allowed to use them. Untick it and add roles/people to let others use the command.</p>
-    <div class="list" data-list="commands" data-fields="${esc(JSON.stringify(cmdFields))}">${info.map(commandRow).join('') || '<p>No commands reported by the bot yet.</p>'}</div>`;
-  initEditors($('#cmdSettings')); initEditors($('#cmdList'));
+
+  side.classList.add('sidelist', 'cmdside');
+  side.parentElement.classList.add('cmdsplit');
+  side.innerHTML = '<div class="cmdbar"><h2>Commands</h2><label class="chk" style="margin:0"><input type="checkbox" data-k="enabled"' + (c.enabled ? ' checked' : '') + '> Enabled</label></div>'
+    + '<input id="cmdFilter" placeholder="Search commands…" style="margin-top:8px"><div id="cmdItems"></div>'
+    + '<div class="cmdfoot"><button type="button" id="cmdSave" class="save">Save commands</button>'
+    + (m.actions || []).map(x => '<button type="button" class="act" data-a="' + x.id + '" style="margin-left:6px">' + esc(x.label) + '</button>').join('')
+    + '<div id="cmdMsg" class="amsg"></div></div>';
+  if (cmdMsg) { const out = $('#cmdMsg'); out.className = 'amsg ' + cmdMsg.kind; out.textContent = cmdMsg.text; }
+
+  pane.innerHTML = (s.error ? '<div class="err">' + esc(s.error) + '</div>' : '')
+    + view('general', 'General', '', groups.general, slashHtml)
+    + view('access', 'Access', 'Admins can use every command. Response managers can create, edit and remove simple responses from Discord with the cmd command. The default list applies to any command that has no list of its own.', groups.access)
+    + view('moderation', 'Moderation', 'Mute, kick and ban settings. Timeouts use Discord’s built-in timeout; role mode gives the mute role instead.', groups.moderation)
+    + view('respsettings', 'Responses', 'Placeholders you can use in any simple response: <code>{user}</code> mentions the person, <code>{username}</code>, <code>{displayname}</code>, <code>{server}</code>, <code>{channel}</code>, <code>{twitch}</code> (the channel below) and <code>{args}</code> (whatever they type after the command).', groups.responses)
+    + '<div class="cmdview" data-view="responses"><h2>Simple response</h2><p class="hint">A command that just sends a message. Use the Insert buttons for placeholders like the user’s name or the Twitch channel.</p>'
+    + '<div class="list" data-list="responses" data-fields="' + esc(JSON.stringify(respField.fields)) + '">' + responses.map(r => rowHtml(respField, r)).join('') + '</div></div>'
+    + '<div class="cmdview" data-view="commands"><h2>Built-in command</h2><p class="hint">Rename it or add aliases. <b>Admins only</b> commands never appear in the / menu and are only listed in help for people allowed to use them. Untick it and add roles or people to let others use the command.</p>'
+    + '<div class="list" data-list="commands" data-fields="' + esc(JSON.stringify(cmdFields)) + '">' + (info.map(commandRow).join('') || '<p>No commands reported by the bot yet.</p>') + '</div></div>';
+
+  initEditors(side); initEditors(pane);
   syncTargetFields($('#pageCommands'));
   refreshPreviews();
+  $('#cmdFilter').value = keepFilter;
+  rebuildCmdSide();
 }
 
 function render(state) {
