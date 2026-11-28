@@ -17,11 +17,11 @@ export function parseAvArgs(args) {
 
 export default {
   name: 'av',
-  description: 'Show someone’s avatar enlarged (regular or server profile picture)',
+  description: 'Show someone’s avatar enlarged (server profile picture or regular)',
   usage: '[@user] [regular|server]',
   slash: [
     { name: 'user', description: 'Who (defaults to you)', type: 6 },
-    { name: 'type', description: 'Which picture (defaults to regular)', type: 3, choices: [{ name: 'Regular', value: 'regular' }, { name: 'Server profile', value: 'server' }] },
+    { name: 'type', description: 'Which picture (defaults to server profile)', type: 3, choices: [{ name: 'Regular', value: 'regular' }, { name: 'Server profile', value: 'server' }] },
   ],
   async run(msg, args, env) {
     const { kind, id } = parseAvArgs(args);
@@ -33,12 +33,12 @@ export default {
     const regular = user.displayAvatarURL({ size: 4096 });
     const server = member?.avatar ? member.avatarURL({ size: 4096 }) : null;   // only set when they have a server profile picture
 
-    const wantServer = kind === 'server';
+    const wantServer = kind !== 'regular';
     const url = wantServer && server ? server : regular;
     const embed = new EmbedBuilder().setColor(0x5865f2).setImage(url).setURL(url)
       .setTitle(`${user.tag}’s ${wantServer && server ? 'server profile picture' : 'avatar'}`);
-    if (wantServer && !server) embed.setFooter({ text: 'No server profile picture, showing the regular one' });
-    else if (!wantServer && server && !kind) embed.setFooter({ text: `Also has a server profile picture: ${env.prefix()}av @user server` });
+    if (kind === 'server' && !server) embed.setFooter({ text: 'No server profile picture, showing the regular one' });
+    else if (wantServer && server && !kind) embed.setFooter({ text: `Also has a regular avatar: ${env.prefix()}av @user regular` });
     await reply(msg, null, embed);
   },
 };
