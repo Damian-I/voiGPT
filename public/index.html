@@ -249,6 +249,18 @@ button.rmchip small{color:var(--mut)}
 .mitem.addresp{color:var(--ac);border:1px dashed var(--bd)}
 .fld>.fc>label:first-child{margin-top:0}
 .card[data-id="variables"] label.chk:has(input[data-k="enabled"]){display:none}
+.cmsg{position:relative}
+.cmsg .rbtn{position:absolute;top:2px;right:4px;margin:0;padding:1px 7px;font-size:13px;background:var(--card);color:var(--fg);border:1px solid var(--bd);opacity:0}
+.cmsg:hover .rbtn,.cmsg .rbtn:focus,.cmsg.reacting .rbtn{opacity:1}
+@media(hover:none){.cmsg .rbtn{opacity:1}}
+.cmsg.reacting{background:rgba(88,101,242,.1);border-radius:8px}
+.rreacts{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+button.rchip{margin:0;padding:1px 7px;display:inline-flex;gap:5px;align-items:center;background:rgba(127,127,127,.15);color:var(--fg);border:1px solid transparent;border-radius:8px;font-size:13px}
+button.rchip:hover{border-color:var(--ac)}
+button.rchip.on{background:rgba(88,101,242,.22);border-color:var(--ac)}
+button.rchip img{width:16px;height:16px;object-fit:contain}
+button.rchip small{color:var(--mut);font-size:12px}
+#reactAnchor .pop{margin:0;border-width:1px 0 0;border-radius:0}
 </style></head><body><main>
 <h1>Bot Control Panel</h1>
 <div id="pageMain">
@@ -268,7 +280,7 @@ button.rmchip small{color:var(--mut)}
 <label class="chk"><input type="checkbox" id="mn"> Allow mentions to ping (enables the @ button)</label>
 <button id="sendBtn">Send</button><div id="sendMsg"></div>
 </div>
-<div class="sendprev"><div class="chead" id="chanHead">Channel preview</div><div id="chanPrev"></div></div>
+<div class="sendprev"><div class="chead" id="chanHead">Channel preview</div><div id="chanPrev"></div><div id="reactAnchor"></div></div>
 </div></div>
 <div id="mods"></div>
 </div>
@@ -1447,12 +1459,20 @@ $('#dmClear').addEventListener('click', async () => {
 /* two pages, switched by the address hash: #  = panel, #dms = DMs, #dms/<userId> = one conversation */
 /* Send a message: a mini view of the channel, ending with your draft as it will look */
 const cprev = { key: '', at: 0, items: [], error: '' };
-const cmsgHtml = (m, draft) => '<div class="cmsg' + (draft ? ' draft' : '') + '"><img class="cav" src="' + esc(m.author.avatar || '') + '" alt=""><div class="cbody"><b>' + esc(m.author.name) + '</b>' + (m.author.bot ? '<span class="botbadge">BOT</span>' : '') + '<small>' + (draft ? 'preview' : esc(new Date(m.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }))) + '</small>'
+let reactMsg = '';   // the message the emoji picker is currently open for
+const reactTok = r => r.id ? '<' + (r.animated ? 'a' : '') + ':' + r.name + ':' + r.id + '>' : r.name;
+const reactChip = r => {
+  const tok = reactTok(r);
+  const face = r.id ? '<img src="https://cdn.discordapp.com/emojis/' + esc(r.id) + (r.animated ? '.gif' : '.webp') + '?size=48" alt="">' : esc(r.name);
+  return '<button type="button" class="rchip' + (r.me ? ' on' : '') + '" data-tok="' + esc(tok) + '" title="' + (r.me ? 'Remove the bot\'s reaction' : 'React with this as the bot') + '">' + face + '<small>' + r.count + '</small></button>';
+};
+const cmsgHtml = (m, draft) => '<div class="cmsg' + (draft ? ' draft' : '') + (!draft && m.id === reactMsg ? ' reacting' : '') + '"' + (!draft && m.id ? ' data-id="' + esc(m.id) + '"' : '') + '><img class="cav" src="' + esc(m.author.avatar || '') + '" alt=""><div class="cbody"><b>' + esc(m.author.name) + '</b>' + (m.author.bot ? '<span class="botbadge">BOT</span>' : '') + '<small>' + (draft ? 'preview' : esc(new Date(m.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }))) + '</small>'
   + (m.content ? '<div>' + mdToHtml(m.content) + '</div>' : '')
   + (m.images || []).filter(httpUrl).map(u => '<img class="cimg" src="' + esc(u) + '" alt="">').join('')
   + (m.files || []).map(f => '<div class="hint">📎 ' + esc(f) + '</div>').join('')
   + (m.embeds || []).map(e => '<div class="dembed"' + (/^#[0-9a-f]{6}$/i.test(e.color) ? ' style="border-left-color:' + e.color + '"' : '') + '>' + (e.title ? '<div class="dt">' + esc(e.title) + '</div>' : '') + (e.description ? '<div class="dd">' + esc(e.description) + '</div>' : '') + (httpUrl(e.image) ? '<img class="dimg" src="' + esc(e.image) + '" alt="">' : '') + '</div>').join('')
-  + '</div></div>';
+  + ((m.reactions || []).length ? '<div class="rreacts">' + m.reactions.map(reactChip).join('') + '</div>' : '')
+  + '</div>' + (!draft && m.id ? '<button type="button" class="rbtn" title="Add a reaction as the bot">☺ +</button>' : '') + '</div>';
 function renderChanPrev() {
   const box = $('#chanPrev'); if (!box) return;
   const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
@@ -1481,6 +1501,35 @@ setInterval(() => {
   if (selMod !== SEND_ID || document.hidden || $('#pageMain').hidden) return;
   if (cprev.key !== $('#g').value + ':' + $('#c').value || Date.now() - cprev.at > 10000) loadChanPrev();
 }, 1000);
+
+/* reacting from the preview: one picker under the list, used for whichever message you clicked */
+async function reactTo(messageId, emoji) {
+  const out = $('#sendMsg');
+  if (!messageId) return;
+  try {
+    const r = await fetch('/api/react', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ guildId: $('#g').value, channelId: $('#c').value, messageId, emoji }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { out.className = 'err'; out.textContent = j.error || 'Could not react'; return; }
+    out.textContent = '';
+    loadChanPrev();
+  } catch (e) { out.className = 'err'; out.textContent = 'Could not reach the bot: ' + e.message; }
+}
+const reactPicker = new EmojiPicker($('#reactAnchor'), {
+  guildId: panelGuildId,
+  onPick: token => { reactTo(reactMsg, token); reactMsg = ''; renderChanPrev(); },
+});
+$('#chanPrev').addEventListener('click', e => {
+  const chip = e.target.closest('.rchip');
+  const msgEl = e.target.closest('.cmsg[data-id]');
+  if (!msgEl) return;
+  if (chip) { reactTo(msgEl.dataset.id, chip.dataset.tok); return; }
+  if (!e.target.closest('.rbtn')) return;
+  if (reactMsg === msgEl.dataset.id && !reactPicker.pop.hidden) { reactPicker.close(); reactMsg = ''; }
+  else { reactMsg = msgEl.dataset.id; reactPicker.open(); }
+  renderChanPrev();
+});
+$('#c').addEventListener('change', () => { reactMsg = ''; reactPicker.close(); });
 
 /* DMs: a preview of the reply you are typing, shown as a bubble under the chat */
 $('#dmMsgs').insertAdjacentHTML('afterend', '<div id="dmDraft" class="dmmsg bot" hidden></div>');

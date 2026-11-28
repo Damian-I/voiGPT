@@ -10,7 +10,7 @@ const MASK = '********';
 const pub = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
 const INVITE_PERMS = new PermissionsBitField([
   PermissionFlagsBits.SendMessages, PermissionFlagsBits.EmbedLinks,
-  PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.ModerateMembers,
+  PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.AddReactions, PermissionFlagsBits.ModerateMembers,
   PermissionFlagsBits.KickMembers, PermissionFlagsBits.BanMembers,
   PermissionFlagsBits.ManageRoles,
 ]).bitfield;
@@ -137,6 +137,26 @@ export function startWeb(client, manager, port) {
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
 
+  // Toggle the bot's reaction on a message: adds it, or removes it if the bot already reacted with that emoji.
+  app.post('/api/react', async (req, res) => {
+    const { guildId, channelId, messageId, emoji } = req.body;
+    const token = String(emoji || '').trim();
+    if (!token || !/^\d+$/.test(String(messageId || ''))) return res.status(400).json({ error: 'Pick a message and an emoji' });
+    const ch = client.guilds.cache.get(guildId)?.channels.cache.get(channelId);
+    if (!ch?.isTextBased()) return res.status(404).json({ error: 'Channel not found' });
+    const key = /(\d{17,20})/.exec(token)?.[1] ?? token.replace(/\uFE0F/g, '');
+    try {
+      const msg = await ch.messages.fetch(messageId);
+      const mine = msg.reactions.cache.find(r => r.me && (r.emoji.id ?? String(r.emoji.name || '').replace(/\uFE0F/g, '')) === key);
+      if (mine) { await mine.users.remove(client.user.id); return res.json({ ok: true, removed: true }); }
+      await msg.react(token);
+      res.json({ ok: true });
+    } catch (e) {
+      res.status(400).json({ error: /missing permissions/i.test(e.message) ? 'The bot needs the Add Reactions permission in this channel'
+        : /unknown emoji/i.test(e.message) ? 'Discord does not know that emoji (custom emoji must come from a server the bot is in)' : e.message });
+    }
+  });
+
   app.post('/api/modules/:id/actions/:action', async (req, res) => {
     const mod = modules.find(m => m.id === req.params.id);
     if (!mod?.runAction || !mod.actions?.some(a => a.id === req.params.action)) return res.sendStatus(404);
@@ -160,6 +180,7 @@ export function startWeb(client, manager, port) {
         images: [...m.attachments.values()].filter(a => a.contentType?.startsWith('image/')).slice(0, 2).map(a => a.url),
         files: [...m.attachments.values()].filter(a => !a.contentType?.startsWith('image/')).slice(0, 3).map(a => a.name || 'file'),
         embeds: m.embeds.slice(0, 2).map(e => ({ title: e.title || '', description: (e.description || '').slice(0, 200), image: e.image?.url || e.thumbnail?.url || '', color: e.hexColor || '' })),
+        reactions: [...m.reactions.cache.values()].map(r => ({ id: r.emoji.id || '', name: r.emoji.name || '', animated: !!r.emoji.animated, count: r.count, me: r.me })),
       })));
     } catch (e) {
       res.status(400).json({ error: /missing (access|permissions)/i.test(e.message) ? 'The bot cannot read this channel (it needs View Channel and Read Message History)' : e.message });
