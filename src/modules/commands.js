@@ -3,6 +3,8 @@
 import { Events, PermissionFlagsBits, Routes } from 'discord.js';
 import { getModuleConfig, setModuleConfig } from '../config.js';
 import twitchLive from './twitchLive.js';
+import variablesModule from './variables.js';
+import { serverVars } from '../variables.js';
 import { builtins } from '../commands/index.js';
 import { loadMutes, expireMutes } from '../commands/muteStore.js';
 import { num, parseAliases, slashName, reply } from '../commands/util.js';
@@ -146,11 +148,13 @@ const responses = {
 async function respond(e, msg, args) {
   const text = String(e.row.response || '').trim();
   if (!text) return;
-  const twitch = twitchChannel();
-  if (/\{twitch\}/.test(text) && !twitch) return reply(msg, 'No Twitch channel is configured yet.');
+  const custom = serverVars(ctx.guildId);   // this server's variables
+  if (!custom.twitch) custom.twitch = twitchChannel();   // {twitch} falls back to the Twitch Live Indicator's first channel
+  if (/\{twitch\}/.test(text) && !custom.twitch) return reply(msg, 'No Twitch channel is configured yet. Add a variable called twitch on the Variables page.');
   const vars = {
+    ...custom,
     user: `<@${msg.author.id}>`, username: msg.author.username, displayname: msg.member?.displayName ?? msg.author.username,
-    server: msg.guild.name, channel: msg.channel ? `<#${msg.channel.id}>` : '', twitch, args: String(args || '').trim(),
+    server: msg.guild.name, channel: msg.channel ? `<#${msg.channel.id}>` : '', args: String(args || '').trim(),
   };
   const out = text.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? vars[k] : m)).slice(0, 2000);
   await reply(msg, out);
@@ -369,8 +373,7 @@ export default {
     { key: 'maxMuteMinutes', label: 'Longest allowed mute (minutes)', type: 'number', default: 40320 },
     { key: 'banDeleteSeconds', label: 'Delete messages when banning (seconds)', help: '0 keeps them. The most Discord allows is 604800 (7 days).', type: 'number', default: 0 },
     { key: 'logChannel', label: 'Moderation log channel (optional)', type: 'channel' },
-    { key: 'hResp', label: 'Responses', type: 'heading' },
-    { key: 'twitchChannel', label: 'Twitch channel for {twitch}', type: 'text', placeholder: 'yourchannel', help: 'Leave blank to use the first channel of the Twitch Live Indicator.' },
+    
   ],
   actions: [
     { id: 'check', label: 'Check configuration' },
@@ -416,6 +419,14 @@ export default {
     ctx = context; client = context.client;
     ctx.config.responses = listOf(ctx.config.responses).map(r => ({ ...r, targets: [...listOf(r?.targets)] }));   // our own copy, so ?cmd never edits shared defaults
     loadMutes(ctx.log);
+    // the old "Twitch channel for {twitch}" setting is now a server variable
+    const legacy = String(ctx.config.twitchChannel || '').trim();
+    if (legacy && ctx.guildId) {
+      const v = getModuleConfig(variablesModule, ctx.guildId), items = Array.isArray(v.items) ? [...v.items] : [];
+      if (!items.some(r => slashName(r?.name) === 'twitch')) { items.push({ name: 'twitch', value: legacy }); setModuleConfig('variables', { ...v, enabled: true, items }, ctx.guildId); }
+      ctx.config.twitchChannel = '';
+      setModuleConfig('commands', ctx.config, ctx.guildId);
+    }
     slashStatus = { count: slashDefinitions(ctx.config).length, guilds: 0, error: ctx.config.slashCommands ? null : 'Disabled' };
     status = {
       running: true,

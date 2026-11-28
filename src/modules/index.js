@@ -9,5 +9,6 @@ import autoRole from './autoRole.js';
 import welcomeDm from './welcomeDm.js';
 import memberLeave from './memberLeave.js';
 import serverBoost from './serverBoost.js';
+import variables from './variables.js';
 import commands from './commands.js';
-export const modules = [botStatus, twitchLive, twitchNotify, starboard, reactionRoles, memberJoin, autoRole, welcomeDm, memberLeave, serverBoost, commands];
+export const modules = [botStatus, twitchLive, twitchNotify, starboard, reactionRoles, memberJoin, autoRole, welcomeDm, memberLeave, serverBoost, variables, commands];

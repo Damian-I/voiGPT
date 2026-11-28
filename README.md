@@ -72,6 +72,9 @@ The bot can be in several servers. The pill at the top of the panel shows the se
 ## Settings layout
 A module's settings form is a responsive grid: short fields (numbers, dropdowns, toggles, short text) sit side by side, and markdown editors, lists and previews take the full width. Nothing to configure; new modules get it automatically. In a module's `schema`, add `wide: true` to a field that should always take a full row.
 
+## Variables
+The **Variables** page (per server) holds values you define once and reuse as `{name}` in simple responses and Twitch notifications, e.g. a variable `twitch` set to your channel name makes `{twitch}` work in `?live`. Built-in placeholders such as `{user}`, `{server}` and `{args}` can't be replaced. The old "Twitch channel for {twitch}" setting is moved there automatically.
+
 ## Adding features
 - A module that should be bot-wide instead of per-server: add `scope: 'global'` to it.
 - A module: create `src/modules/yourThing.js` (copy the shape of `twitchLive.js`) and register it in `src/modules/index.js`. The panel builds its form from the module's `schema`.

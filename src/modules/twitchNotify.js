@@ -3,6 +3,7 @@ import path from 'node:path';
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder } from 'discord.js';
 import { getModuleConfig } from '../config.js';
 import { getStreams, getUsers, parseLogin, credsFrom } from '../twitch.js';
+import { serverVars } from '../variables.js';
 import twitchLive from './twitchLive.js';
 
 const DIR = process.env.DATA_DIR || './data';
@@ -30,10 +31,11 @@ const VARS = [
   { key: 'url', label: 'Channel link', sample: 'https://twitch.tv/yourchannel' },
 ];
 
+const ESC = new Set(['streamer', 'title', 'game']);   // only these come from outside; server variables are used as typed
 const escMd = s => String(s ?? '').replace(/([\\*_~`|>])/g, '\\$1');
 function fill(tpl, vars, raw = false) {
   const e = raw ? s => String(s ?? '') : escMd;
-  return String(tpl || '').replace(/\{(\w+)\}/g, (m, k) => (k in vars ? (k === 'url' || k === 'viewers' ? String(vars[k]) : e(vars[k])) : m));
+  return String(tpl || '').replace(/\{(\w+)\}/g, (m, k) => (k in vars ? (ESC.has(k) ? e(vars[k]) : String(vars[k])) : m));
 }
 
 function streamersOf(c) {
@@ -48,7 +50,7 @@ const credsOf = c => credsFrom(c, getModuleConfig(twitchLive));
 function buildPayload(row, stream, user, login) {
   const display = stream.user_name || user?.display_name || login;
   const url = `https://twitch.tv/${login}`;
-  const vars = { streamer: display, title: stream.title || '', game: stream.game_name || '', viewers: stream.viewer_count ?? 0, url };
+  const vars = { ...serverVars(ctx?.guildId), streamer: display, title: stream.title || '', game: stream.game_name || '', viewers: stream.viewer_count ?? 0, url };
 
   let content = fill(row.message, vars).trim();
   const allowedMentions = { parse: [] };

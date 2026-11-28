@@ -248,6 +248,7 @@ button.rmchip small{color:var(--mut)}
 .mitem .lock{font-size:11px}
 .mitem.addresp{color:var(--ac);border:1px dashed var(--bd)}
 .fld>.fc>label:first-child{margin-top:0}
+.card[data-id="variables"] label.chk:has(input[data-k="enabled"]){display:none}
 </style></head><body><main>
 <h1>Bot Control Panel</h1>
 <div id="pageMain">
@@ -410,7 +411,7 @@ function rebuildCmdSide() {
   const item = (id, label, lock, on) => '<button type="button" class="mitem' + (id === cmdSel ? ' on' : '') + '" data-id="' + esc(id) + '"><span class="mn">' + esc(label) + '</span>' + (lock ? '<span class="lock" title="Admins only">🔒</span>' : '') + (on === null ? '' : '<span class="mdot' + (on ? ' on' : '') + '"></span>') + '</button>';
   const sect = t => '<small class="mcat">' + t + '</small>';
   const html = sect('Settings')
-    + [['general', 'General'], ['access', 'Access'], ['moderation', 'Moderation'], ['respsettings', 'Responses']].filter(x => !q || x[1].toLowerCase().includes(q)).map(x => item(x[0], x[1], false, null)).join('')
+    + [['general', 'General'], ['access', 'Access'], ['moderation', 'Moderation']].filter(x => !q || x[1].toLowerCase().includes(q)).map(x => item(x[0], x[1], false, null)).join('')
     + sect('Simple responses') + cmdRows('responses').map(rowItem).filter(match).map(i => item(i.id, i.label, i.admin, i.on)).join('')
     + '<button type="button" class="mitem addresp" data-id="_add"><span class="mn">+ Add response</span></button>'
     + sect('Built-in commands') + cmdRows('commands').map(rowItem).filter(match).map(i => item(i.id, i.label, i.admin, i.on)).join('');
@@ -499,7 +500,6 @@ function renderCommandsPage() {
     + view('general', 'General', '', groups.general, slashHtml)
     + view('access', 'Access', 'Admins can use every command. Response managers can create, edit and remove simple responses from Discord with the cmd command. The default list applies to any command that has no list of its own.', groups.access)
     + view('moderation', 'Moderation', 'Mute, kick and ban settings. Timeouts use Discord’s built-in timeout; role mode gives the mute role instead.', groups.moderation)
-    + view('respsettings', 'Responses', 'Placeholders you can use in any simple response: <code>{user}</code> mentions the person, <code>{username}</code>, <code>{displayname}</code>, <code>{server}</code>, <code>{channel}</code>, <code>{twitch}</code> (the channel below) and <code>{args}</code> (whatever they type after the command).', groups.responses)
     + '<div class="cmdview" data-view="responses"><h2>Simple response</h2><p class="hint">A command that just sends a message. Use the Insert buttons for placeholders like the user’s name or the Twitch channel.</p>'
     + '<div class="list" data-list="responses" data-fields="' + esc(JSON.stringify(respField.fields)) + '">' + responses.map(r => rowHtml(respField, r)).join('') + '</div></div>'
     + '<div class="cmdview" data-view="commands"><h2>Built-in command</h2><p class="hint">Rename it or add aliases. <b>Admins only</b> commands never appear in the / menu and are only listed in help for people allowed to use them. Untick it and add roles or people to let others use the command.</p>'

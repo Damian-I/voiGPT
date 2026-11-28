@@ -68,7 +68,7 @@ export function startWeb(client, manager, port) {
       modules: modules.map(m => ({
         id: m.id, name: m.name, description: m.description, schema: m.schema, actions: m.actions || [],
         scope: isGlobal(m) ? 'global' : 'guild',
-        config: mask(m, getModuleConfig(m, isGlobal(m) ? undefined : gid)), status: manager.statusOf(m, gid),
+        config: { ...mask(m, getModuleConfig(m, isGlobal(m) ? undefined : gid)), ...(m.alwaysOn ? { enabled: true } : {}) }, status: manager.statusOf(m, gid),
       })),
     });
   });
@@ -79,7 +79,7 @@ export function startWeb(client, manager, port) {
     const gid = isGlobal(mod) ? undefined : pickGuild(req);
     if (!isGlobal(mod) && !gid) return res.status(400).json({ error: 'The bot is not in any server' });
     const old = getModuleConfig(mod, gid);
-    const next = { enabled: !!req.body.enabled };
+    const next = { enabled: mod.alwaysOn ? true : !!req.body.enabled };
     for (const f of mod.schema) {
       if (f.type === 'heading') continue;
       let v = req.body[f.key];
