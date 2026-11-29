@@ -41,16 +41,16 @@ export default {
   id: 'botStatus',
   scope: 'global',   // the bot has one status for all servers
   name: 'Bot Status',
-  description: 'What the bot shows under its name: online, idle or do-not-disturb, plus an optional "Playing / Watching / Listening to / Competing in" line. Add several activity texts to switch between them randomly. A live Twitch stream temporarily replaces it.',
+  description: 'What the bot shows under its name: online, idle or do-not-disturb, plus an optional Playing / Watching / Listening to / Competing in line. A live Twitch stream temporarily replaces it.',
   schema: [
     { key: 'status', label: 'Presence', type: 'select', options: ['online', 'idle', 'dnd', 'invisible'], default: 'online' },
     { key: 'type', label: 'Activity type', type: 'select', options: TYPES, default: 'Watching' },
+    { key: 'changeMinutes', label: 'Rotate every (minutes)', type: 'number', default: DEFAULT_MINUTES },
     {
-      key: 'texts', label: 'Activity texts', type: 'list', addLabel: '+ Add activity text', default: [{}],
-      help: 'One line at a time is shown. Add several to switch between them; blank lines are skipped.',
+      key: 'texts', label: 'Activity texts', type: 'list', compact: true, addLabel: '+ Add activity text', default: [{}],
+      help: `Shown one at a time. With several, the bot rotates between them at the interval above (minimum ${MIN_MINUTES} minute). Blank lines are skipped.`,
       fields: [{ key: 'text', label: 'Activity text', type: 'emoji', placeholder: 'over the server' }],
     },
-    { key: 'changeMinutes', label: 'Change every (minutes)', type: 'number', default: DEFAULT_MINUTES, help: `How often a different text is picked (minimum ${MIN_MINUTES} minute; 60 = 1 hour). Only used when there is more than one text.` },
   ],
   async start({ config: c }) {
     clearInterval(timer); timer = null;

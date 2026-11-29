@@ -261,6 +261,11 @@ button.rchip.on{background:rgba(88,101,242,.22);border-color:var(--ac)}
 button.rchip img{width:16px;height:16px;object-fit:contain}
 button.rchip small{color:var(--mut);font-size:12px}
 #reactAnchor .pop{margin:0;border-width:1px 0 0;border-radius:0}
+.list.compact>.lrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:center;padding:0;border:0;background:none;margin-top:4px}
+.list.compact label{display:none}
+.list.compact>.lrow>.rm{margin:0;padding:4px 9px}
+.cmdhead{align-items:start}
+.cmdhead .cmdchecks{align-self:end;padding-bottom:7px}
 </style></head><body><main>
 <h1>Bot Control Panel</h1>
 <div id="pageMain">
@@ -371,7 +376,7 @@ function fieldBase(f, v, attr) {
   if (f.type === 'list') {
     const rows = Array.isArray(v) ? v : [];
     if (f.picker) return pickerHtml(f, rows);
-    return `<label>${esc(f.label)}</label><div class="list${f.inline ? ' inline' : ''}" data-list="${f.key}" data-fields="${esc(JSON.stringify(f.fields))}">${rows.map(r => rowHtml(f, r)).join('')}</div><button type="button" class="add" data-add="${f.key}">${esc(f.addLabel || '+ Add')}</button>`;
+    return `<label>${esc(f.label)}</label><div class="list${f.inline ? ' inline' : ''}${f.compact ? ' compact' : ''}" data-list="${f.key}" data-fields="${esc(JSON.stringify(f.fields))}">${rows.map(r => rowHtml(f, r)).join('')}</div><button type="button" class="add" data-add="${f.key}">${esc(f.addLabel || '+ Add')}</button>`;
   }
   const t = f.type === 'password' ? 'password' : f.type === 'number' ? 'number' : 'text';
   return `<label>${esc(f.label)}</label><input ${a} type="${t}" value="${esc(v)}" placeholder="${esc(f.placeholder || '')}">`;
@@ -492,9 +497,9 @@ function renderCommandsPage() {
     const targets = Array.isArray(row.targets) ? row.targets : [];
     const tag = i.manager ? '<span class="tag">admins + response managers</span>' : i.adminOnly ? '<span class="tag">admin only by default</span>' : '';
     return '<div class="lrow cmdrow"><input type="hidden" data-sub="base" value="' + esc(i.name) + '"><div class="cmdhead">'
-      + '<div class="fld"><label>Command name</label><div class="cmdnamewrap"><span class="cmdprefix">' + esc(String(c.prefix || '?')) + '</span><input type="text" data-sub="name" value="' + esc(name) + '" placeholder="' + esc(i.name) + '"></div><small class="cmdorigin">Original: <b>' + esc(i.name) + '</b>' + (i.usage ? ' · ' + esc(i.usage) : '') + tag + '</small></div>'
+      + '<div class="fld"><label>Command name</label><div class="cmdnamewrap"><span class="cmdprefix">' + esc(String(c.prefix || '?')) + '</span><input type="text" data-sub="name" value="' + esc(name) + '" placeholder="' + esc(i.name) + '"></div></div>'
       + '<div class="fld">' + field({ key: 'aliases', label: 'Aliases (comma separated)', type: 'text', placeholder: 'e.g. av, pic' }, row.aliases || '', 'data-sub') + '</div>'
-      + '<div class="fld cmdchecks">' + field({ key: 'enabled', label: 'Enabled', type: 'boolean', default: true }, row.enabled == null ? true : row.enabled, 'data-sub') + field({ key: 'adminOnly', label: 'Admins only', type: 'boolean', default: !!i.adminOnly }, row.adminOnly == null ? !!i.adminOnly : row.adminOnly, 'data-sub') + '</div></div>'
+      + '<div class="fld cmdchecks">' + field({ key: 'enabled', label: 'Enabled', type: 'boolean', default: true }, row.enabled == null ? true : row.enabled, 'data-sub') + field({ key: 'adminOnly', label: 'Admins only', type: 'boolean', default: !!i.adminOnly }, row.adminOnly == null ? !!i.adminOnly : row.adminOnly, 'data-sub') + '</div></div><small class="cmdorigin">Original: <b>' + esc(i.name) + '</b>' + (i.usage ? ' · ' + esc(i.usage) : '') + tag + '</small>'
       + '<div class="fld">' + field({ key: 'description', label: 'Help text', type: 'text', default: i.description }, row.description == null ? i.description : row.description, 'data-sub') + '</div>'
       + '<div class="fld"><label>Who can use <small>(blank = global allowed list)</small></label><div class="list cmdtargets" data-list="targets" data-fields="' + esc(JSON.stringify(targetField.fields)) + '">' + targets.map(t => rowHtml(targetField, t)).join('') + '</div><button type="button" class="add" data-add="targets">+ Add role/user</button></div></div>';
   };
@@ -1711,6 +1716,7 @@ function gridify() {
     if (p && !p.classList.contains('split') && (d === 'block' || d === 'none' || d === 'flow-root')) p.classList.add('fgrid');
   });
   document.querySelectorAll('.tools>button[data-c=channel]:not([data-l])').forEach(b => { b.dataset.l = '1'; b.textContent = '# Channel'; });
+  document.querySelectorAll('.list.compact>.lrow>.rm:not([data-x])').forEach(b => { b.dataset.x = '1'; b.textContent = '✕'; b.title = 'Remove'; });
   // a module with only a few simple settings (no lists, previews or section headings) gets the compact settings layout
   document.querySelectorAll('#mods>.card:not([data-simple])').forEach(card => {
     const cells = [...card.querySelectorAll(':scope>.fc')];
