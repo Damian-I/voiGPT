@@ -169,6 +169,7 @@ const env = {
   log: (...a) => ctx?.log(...a),
   prefix,
   isAdmin: member => isAdmin(member, env.config),
+  isManager: member => isManager(member, env.config),
   usage(msg, id) {
     const cmd = builtins.find(b => b.name === id);
     return reply(msg, 'Usage: ' + prefix() + nameOf(id) + (cmd?.usage ? ' ' + cmd.usage : ''));

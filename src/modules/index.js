@@ -11,4 +11,5 @@ import memberLeave from './memberLeave.js';
 import serverBoost from './serverBoost.js';
 import variables from './variables.js';
 import commands from './commands.js';
-export const modules = [botStatus, twitchLive, twitchNotify, starboard, reactionRoles, memberJoin, autoRole, welcomeDm, memberLeave, serverBoost, variables, commands];
+import socialHub from './socialHub.js';
+export const modules = [botStatus, twitchLive, twitchNotify, starboard, reactionRoles, memberJoin, autoRole, welcomeDm, memberLeave, serverBoost, variables, socialHub, commands];

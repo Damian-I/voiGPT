@@ -13,5 +13,6 @@ import kick from './kick.js';
 import ban from './ban.js';
 import unban from './unban.js';
 import cmd from './cmd.js';
+import social from './social.js';
 
-export const builtins = [help, av, emoji, mute, unmute, kick, ban, unban, cmd];
+export const builtins = [help, av, emoji, mute, unmute, kick, ban, unban, cmd, social];
